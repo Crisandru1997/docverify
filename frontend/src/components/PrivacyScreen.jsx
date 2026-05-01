@@ -19,19 +19,19 @@ export default function PrivacyScreen() {
 
         <section className="legal-section">
           <h2>1. Responsable del tratamiento</h2>
-          <p>DocVerify es un servicio desarrollado y operado por Cristian Andrés (en adelante, "nosotros" o "DocVerify"), con dirección de contacto: <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>.</p>
-          <p>Al usar DocVerify, aceptas el tratamiento de tus datos personales conforme a esta Política de Privacidad y de acuerdo con la legislación chilena vigente, en particular la Ley N° 19.628 sobre Protección de la Vida Privada.</p>
+          <p>DocVerify es un servicio desarrollado y operado por Cristian Andrés (en adelante, "nosotros" o "DocVerify"), contacto: <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>.</p>
+          <p>Al usar DocVerify aceptas el tratamiento de tus datos personales conforme a esta Política de Privacidad y a la legislación chilena vigente, en particular la Ley N° 19.628 sobre Protección de la Vida Privada.</p>
         </section>
 
         <section className="legal-section">
           <h2>2. Datos que recopilamos</h2>
-          <p>Dependiendo de cómo uses DocVerify, podemos recopilar los siguientes datos:</p>
+          <p>Dependiendo de cómo uses el servicio, podemos recopilar los siguientes datos:</p>
           <ul className="legal-list">
-            <li><strong>Datos de cuenta:</strong> Cuando inicias sesión con Google, recibimos tu nombre completo, dirección de correo electrónico y foto de perfil, proporcionados por Google OAuth 2.0.</li>
-            <li><strong>Resultados de análisis:</strong> Guardamos los resultados de cada análisis realizado (nombre del archivo, tipo, tamaño, score de autenticidad, alertas y metadatos detectados). No se almacena el archivo original.</li>
-            <li><strong>Datos de suscripción:</strong> Si contratas el Plan Pro, guardamos información de la suscripción como estado del plan, fecha de vencimiento y el identificador de pago asignado por Flow. Los datos de tarjeta son gestionados exclusivamente por Flow y nunca llegan a nuestros servidores.</li>
-            <li><strong>Datos de uso anónimo:</strong> Para usuarios sin cuenta, registramos la dirección IP de forma temporal con el único fin de controlar el límite gratuito de análisis (3 por IP). No se vincula a ningún perfil personal.</li>
-            <li><strong>Mensajes de soporte:</strong> Si nos contactas a través del formulario de soporte, guardamos tu nombre, email y el contenido del mensaje para poder responderte.</li>
+            <li><strong>Datos de cuenta:</strong> Cuando inicias sesión con Google recibimos tu nombre, correo electrónico y foto de perfil, proporcionados por el servicio de autenticación de Google.</li>
+            <li><strong>Resultados de análisis:</strong> Guardamos el resultado de cada análisis: nombre del archivo, tipo, tamaño, score de autenticidad y los metadatos detectados. <strong>No almacenamos el archivo original.</strong></li>
+            <li><strong>Datos de suscripción:</strong> Si contratas el Plan Pro guardamos el estado de tu suscripción, la fecha de vigencia y el identificador de pago. Los datos de tarjeta son gestionados exclusivamente por el procesador de pagos y nunca llegan a nuestros servidores.</li>
+            <li><strong>Uso anónimo:</strong> Para usuarios sin cuenta registramos la dirección IP de forma temporal únicamente para controlar el límite de análisis gratuitos. Este dato no se vincula a ningún perfil personal.</li>
+            <li><strong>Mensajes de soporte:</strong> Si nos contactas mediante el formulario de soporte guardamos tu nombre, email y el contenido del mensaje para poder responderte.</li>
           </ul>
         </section>
 
@@ -41,7 +41,7 @@ export default function PrivacyScreen() {
           <ul className="legal-list">
             <li>Identificarte y gestionar tu cuenta de usuario.</li>
             <li>Permitirte acceder a tu historial de análisis.</li>
-            <li>Gestionar y controlar los límites de uso según tu plan (gratuito o Pro).</li>
+            <li>Controlar los límites de uso según tu plan.</li>
             <li>Procesar pagos y gestionar tu suscripción.</li>
             <li>Responderte si nos contactas por soporte.</li>
             <li>Mejorar el servicio mediante análisis estadístico agregado y anónimo.</li>
@@ -51,26 +51,27 @@ export default function PrivacyScreen() {
 
         <section className="legal-section">
           <h2>4. Documentos analizados</h2>
-          <p>Los archivos que subes a DocVerify son procesados en el servidor de forma temporal. <strong>El archivo original se elimina automáticamente del servidor inmediatamente después de completarse el análisis.</strong> No almacenamos copias de tus documentos.</p>
-          <p>Solo conservamos el resultado del análisis: nombre del archivo, tipo de documento, score de autenticidad, alertas detectadas y los metadatos extraídos (como autor, fechas, software de creación). Esta información se guarda asociada a tu cuenta para que puedas consultarla en tu historial.</p>
+          <p>Los archivos que subes a DocVerify se procesan de forma temporal en nuestros servidores. <strong>El archivo original se elimina automáticamente al finalizar el análisis.</strong> No almacenamos copias de tus documentos.</p>
+          <p>Como parte del análisis, el documento puede ser enviado a un servicio externo de detección de fraude mediante inteligencia artificial. Este servicio procesa el contenido del archivo con el único fin de identificar indicios de manipulación y está sujeto a sus propias condiciones de privacidad.</p>
+          <p>Solo conservamos el resultado del análisis (metadatos detectados, score, alertas), asociado a tu cuenta para que puedas consultarlo en tu historial.</p>
         </section>
 
         <section className="legal-section">
-          <h2>5. Proveedores y terceros</h2>
-          <p>DocVerify utiliza los siguientes servicios de terceros para su funcionamiento:</p>
+          <h2>5. Servicios de terceros</h2>
+          <p>DocVerify utiliza servicios de terceros necesarios para su funcionamiento:</p>
           <ul className="legal-list">
-            <li><strong>Supabase (Estados Unidos):</strong> Plataforma de base de datos y autenticación donde se almacenan los datos de usuario, historial de análisis y suscripciones. Supabase cumple con el estándar SOC 2 Type 2.</li>
-            <li><strong>Google OAuth 2.0:</strong> Sistema de autenticación de Google para el inicio de sesión. Solo recibimos los datos que Google nos proporciona (nombre, email, foto). La política de privacidad de Google aplica al proceso de autenticación.</li>
-            <li><strong>Flow (Chile):</strong> Pasarela de pago chilena que procesa las transacciones del Plan Pro. Los datos de tarjeta de crédito son gestionados exclusivamente por Flow bajo su normativa PCI-DSS.</li>
-            <li><strong>Veryfi (Estados Unidos):</strong> Servicio de detección de fraude mediante inteligencia artificial. Se envían imágenes de los documentos analizados para procesamiento. Los datos se tratan conforme a la política de privacidad de Veryfi.</li>
-            <li><strong>Render (Estados Unidos):</strong> Servicio de hosting donde opera el servidor backend de DocVerify.</li>
+            <li><strong>Autenticación:</strong> Usamos Google OAuth 2.0 para el inicio de sesión. Solo recibimos los datos que Google nos proporciona (nombre, email, foto de perfil). La política de privacidad de Google aplica a dicho proceso.</li>
+            <li><strong>Procesamiento de pagos:</strong> Los pagos del Plan Pro se procesan a través de Flow, pasarela de pago chilena, bajo su normativa y estándares de seguridad. Los datos de tarjeta son gestionados exclusivamente por Flow.</li>
+            <li><strong>Infraestructura:</strong> Utilizamos proveedores de servicios en la nube para almacenar datos y alojar el servicio. Estos proveedores acceden a los datos únicamente para prestar sus servicios de infraestructura y están sujetos a acuerdos de confidencialidad.</li>
+            <li><strong>Detección de fraude:</strong> El análisis avanzado con inteligencia artificial se realiza a través de un servicio externo especializado. Los documentos enviados a dicho servicio se procesan conforme a sus propias políticas de privacidad.</li>
           </ul>
         </section>
 
         <section className="legal-section">
           <h2>6. Almacenamiento y seguridad</h2>
-          <p>Los datos se almacenan en servidores seguros proporcionados por Supabase con cifrado en reposo y en tránsito (TLS/HTTPS). Implementamos controles de acceso mediante Row Level Security (RLS) para que cada usuario solo pueda acceder a sus propios datos.</p>
-          <p>Los datos de cuenta se conservan mientras tu cuenta esté activa. Puedes solicitar la eliminación de tu cuenta y todos tus datos en cualquier momento contactándonos.</p>
+          <p>Los datos se almacenan en servidores seguros con cifrado en reposo y en tránsito (HTTPS/TLS). Implementamos controles de acceso que garantizan que cada usuario solo pueda ver sus propios datos.</p>
+          <p>Los datos de cuenta se conservan mientras tu cuenta esté activa. Puedes solicitar la eliminación completa de tu cuenta y datos en cualquier momento contactándonos.</p>
+          <p>Aunque implementamos medidas de seguridad razonables, ningún sistema es completamente infalible. Te recomendamos no subir documentos que contengan información extremadamente sensible más allá de lo necesario para el análisis.</p>
         </section>
 
         <section className="legal-section">
@@ -82,27 +83,22 @@ export default function PrivacyScreen() {
             <li><strong>Eliminación:</strong> Solicitar la eliminación de tu cuenta y todos los datos asociados.</li>
             <li><strong>Portabilidad:</strong> Solicitar una copia de tus datos en formato legible.</li>
           </ul>
-          <p>Para ejercer cualquiera de estos derechos, contáctanos en <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>. Responderemos en un plazo máximo de 30 días.</p>
+          <p>Para ejercer cualquiera de estos derechos escríbenos a <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>. Responderemos en un plazo máximo de 30 días.</p>
         </section>
 
         <section className="legal-section">
-          <h2>8. Almacenamiento local (cookies)</h2>
-          <p>DocVerify no utiliza cookies de seguimiento ni publicidad. Usamos <em>localStorage</em> del navegador únicamente para:</p>
-          <ul className="legal-list">
-            <li>Mantener tu sesión activa entre visitas (token de autenticación).</li>
-            <li>Controlar el contador de análisis gratuitos para usuarios sin cuenta.</li>
-            <li>Gestionar el flujo de pago con Flow (flag temporal que se elimina automáticamente al completar el proceso).</li>
-          </ul>
+          <h2>8. Almacenamiento en el navegador</h2>
+          <p>DocVerify no utiliza cookies de seguimiento ni publicidad. Usamos el almacenamiento local del navegador (<em>localStorage</em>) únicamente para mantener tu sesión activa y gestionar el flujo de uso de la aplicación. Estos datos permanecen en tu dispositivo y no se comparten con terceros.</p>
         </section>
 
         <section className="legal-section">
           <h2>9. Cambios a esta política</h2>
-          <p>Podemos actualizar esta Política de Privacidad ocasionalmente. Te notificaremos los cambios significativos mediante un aviso en la plataforma o por correo electrónico. La fecha de la última actualización aparece al inicio de este documento.</p>
+          <p>Podemos actualizar esta Política de Privacidad ocasionalmente. Notificaremos los cambios significativos mediante un aviso en la plataforma. La fecha de última actualización figura al inicio de este documento.</p>
         </section>
 
         <section className="legal-section">
           <h2>10. Contacto</h2>
-          <p>Si tienes preguntas sobre esta política o el tratamiento de tus datos, puedes contactarnos en:</p>
+          <p>Cualquier consulta sobre esta política o el tratamiento de tus datos puedes dirigirla a:</p>
           <p><a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a></p>
         </section>
 
