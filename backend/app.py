@@ -3,7 +3,7 @@ import re
 import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -67,7 +67,10 @@ flow = FlowClient(
 )
 FLOW_PLAN_ID     = os.environ.get("FLOW_PLAN_ID", "")
 FRONTEND_URL     = os.environ.get("FRONTEND_URL", "https://www.docverify.cl")
+BACKEND_URL      = os.environ.get("BACKEND_URL", "https://docverify-tvvx.onrender.com")
 FLOW_API_KEY_SET = bool(os.environ.get("FLOW_API_KEY") and os.environ.get("FLOW_SECRET_KEY"))
+PRO_PLAN_PRICE   = 9990   # CLP
+PRO_PLAN_DAYS    = 30
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -392,10 +395,27 @@ def subscription_start():
         return jsonify({"error": "Flow no configurado"}), 503
 
     try:
-        meta     = user.user_metadata or {}
-        name     = meta.get("full_name") or meta.get("name") or user.email
-        customer = _get_or_create_flow_customer(user.id, user.email, name)
-        result   = flow.register_card(customer["customerId"], FRONTEND_URL)
+        # Pago único: /payment/create (no requiere contrato de cargo automático)
+        order_id = f"docverify-pro-{user.id[:8]}-{uuid.uuid4().hex[:8]}"
+        result   = flow.create_payment(
+            commerce_order   = order_id,
+            subject          = "DocVerify Plan Pro - 1 mes",
+            amount           = PRO_PLAN_PRICE,
+            email            = user.email,
+            url_confirmation = f"{BACKEND_URL}/flow/webhook",
+            url_return       = FRONTEND_URL,
+        )
+        # Guardar order_id para vincularlo al usuario cuando llegue el webhook
+        supabase_client.table("subscriptions").upsert(
+            {
+                "user_id":               user.id,
+                "flow_subscription_id":  order_id,
+                "plan":                  "free",
+                "status":                "pending_payment",
+                "updated_at":            date.today().isoformat(),
+            },
+            on_conflict="user_id",
+        ).execute()
         return jsonify({"redirect_url": f"{result['url']}?token={result['token']}"})
     except Exception:
         app.logger.exception("subscription_start failed")
@@ -419,21 +439,18 @@ def subscription_confirm():
         return jsonify({"error": "token requerido"}), 400
 
     try:
-        reg_status  = flow.get_register_status(flow_token)
-        customer_id = reg_status.get("customerId")
-        if not customer_id:
-            return jsonify({"error": "Registro de tarjeta no completado"}), 400
+        payment = flow.get_payment_status(flow_token)
+        if payment.get("status") != 2:  # 2 = pagado
+            return jsonify({"error": "Pago no completado"}), 400
 
-        sub = flow.create_subscription(FLOW_PLAN_ID, customer_id)
+        period_end = (datetime.utcnow() + timedelta(days=PRO_PLAN_DAYS)).isoformat()
         supabase_client.table("subscriptions").upsert(
             {
-                "user_id":               user_id,
-                "plan":                  "pro",
-                "flow_customer_id":      customer_id,
-                "flow_subscription_id":  sub.get("subscriptionId"),
-                "status":                "active",
-                "current_period_end":    sub.get("next_invoice_date"),
-                "updated_at":            date.today().isoformat(),
+                "user_id":            user_id,
+                "plan":               "pro",
+                "status":             "active",
+                "current_period_end": period_end,
+                "updated_at":         date.today().isoformat(),
             },
             on_conflict="user_id",
         ).execute()
@@ -508,11 +525,17 @@ def flow_webhook():
     try:
         payment = flow.get_payment_status(wh_token)
         if payment.get("status") == 2:  # 2 = pagado exitosamente
-            customer_id = payment.get("customerId")
-            if customer_id:
+            order_id = payment.get("commerceOrder", "")
+            if order_id:
+                period_end = (datetime.utcnow() + timedelta(days=PRO_PLAN_DAYS)).isoformat()
                 supabase_client.table("subscriptions").update(
-                    {"status": "active", "updated_at": date.today().isoformat()}
-                ).eq("flow_customer_id", customer_id).execute()
+                    {
+                        "plan":               "pro",
+                        "status":             "active",
+                        "current_period_end": period_end,
+                        "updated_at":         date.today().isoformat(),
+                    }
+                ).eq("flow_subscription_id", order_id).execute()
     except Exception:
         app.logger.exception("flow webhook error")
     return "", 200

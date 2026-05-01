@@ -54,5 +54,16 @@ class FlowClient:
     def get_subscription(self, subscription_id: str) -> dict:
         return self._get("subscription/get", {"subscriptionId": subscription_id})
 
+    def create_payment(self, commerce_order: str, subject: str, amount: int,
+                       email: str, url_confirmation: str, url_return: str) -> dict:
+        return self._post("payment/create", {
+            "commerceOrder":   commerce_order,
+            "subject":         subject,
+            "amount":          str(amount),
+            "email":           email,
+            "urlConfirmation": url_confirmation,
+            "urlReturn":       url_return,
+        })
+
     def get_payment_status(self, token: str) -> dict:
         return self._get("payment/getStatus", {"token": token})
