@@ -72,9 +72,17 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
   const name    = meta.full_name || meta.name || user.email;
   const avatar  = meta.avatar_url || meta.picture;
   const isPro   = subInfo?.plan === 'pro' && subInfo?.status === 'active';
+  const isExpired = subInfo?.status === 'expired';
   const pct     = usage !== null ? Math.min(100, Math.round((usage / MONTHLY_LIMIT) * 100)) : 0;
   const atLimit = !isPro && usage >= MONTHLY_LIMIT;
   const resetDate = nextResetDate();
+
+  // Días restantes del plan Pro
+  const daysLeft = (() => {
+    if (!isPro || !subInfo?.current_period_end) return null;
+    const diff = new Date(subInfo.current_period_end) - new Date();
+    return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+  })();
 
   return (
     <div className="profile-wrap fade-up">
@@ -105,7 +113,15 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
             <span className="usage-count">Ilimitado</span>
           </div>
           {subInfo?.current_period_end && (
-            <p className="usage-reset">Próxima renovación: {fmtDate(subInfo.current_period_end)}</p>
+            <p className="usage-reset">Vence el {fmtDate(subInfo.current_period_end)}</p>
+          )}
+          {daysLeft !== null && daysLeft <= 7 && (
+            <div className="renewal-warning">
+              ⚠ Vence en {daysLeft} día{daysLeft !== 1 ? 's' : ''}.
+              <button className="btn btn-primary" onClick={onPlans} style={{ marginTop: '8px', fontSize: '12px' }}>
+                Renovar ahora
+              </button>
+            </div>
           )}
           <button
             className="btn btn-ghost"
@@ -114,6 +130,18 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
             style={{ marginTop: '12px', fontSize: '12px', color: 'var(--danger)', borderColor: 'var(--danger)' }}
           >
             {cancelling ? 'Cancelando…' : 'Cancelar suscripción'}
+          </button>
+        </div>
+      )}
+
+      {/* Plan expirado */}
+      {isExpired && (
+        <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
+          <p style={{ fontSize: '13px', color: 'var(--danger)', marginBottom: '10px' }}>
+            Tu Plan Pro venció. Renuévalo para seguir con análisis ilimitados.
+          </p>
+          <button className="btn btn-primary" onClick={onPlans} style={{ fontSize: '13px' }}>
+            Renovar Plan Pro →
           </button>
         </div>
       )}

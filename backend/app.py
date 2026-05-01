@@ -368,12 +368,30 @@ def _is_pro(user_id: str) -> bool:
     try:
         row = (
             supabase_client.table("subscriptions")
-            .select("plan,status")
+            .select("plan,status,current_period_end")
             .eq("user_id", user_id)
             .maybe_single()
             .execute()
         )
-        return bool(row and row.data and row.data.get("plan") == "pro" and row.data.get("status") == "active")
+        if not (row and row.data):
+            return False
+        d = row.data
+        if d.get("plan") != "pro" or d.get("status") != "active":
+            return False
+        # Verificar que no haya vencido
+        period_end = d.get("current_period_end")
+        if period_end:
+            try:
+                end_dt = datetime.fromisoformat(period_end.replace("Z", "+00:00"))
+                if end_dt.replace(tzinfo=None) < datetime.utcnow():
+                    # Vencido — actualizar a expired automáticamente
+                    supabase_client.table("subscriptions").update(
+                        {"status": "expired", "updated_at": date.today().isoformat()}
+                    ).eq("user_id", user_id).execute()
+                    return False
+            except Exception:
+                pass
+        return True
     except Exception:
         return False
 
