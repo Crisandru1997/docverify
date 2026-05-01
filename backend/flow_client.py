@@ -18,14 +18,16 @@ class FlowClient:
         params["apiKey"] = self.api_key
         params["s"]      = self._sign(params)
         r = requests.post(f"{self.base_url}/{endpoint}", data=params, timeout=15)
-        r.raise_for_status()
+        if not r.ok:
+            raise ValueError(f"Flow {endpoint} {r.status_code}: {r.text}")
         return r.json()
 
     def _get(self, endpoint: str, params: dict) -> dict:
         params["apiKey"] = self.api_key
         params["s"]      = self._sign(params)
         r = requests.get(f"{self.base_url}/{endpoint}", params=params, timeout=15)
-        r.raise_for_status()
+        if not r.ok:
+            raise ValueError(f"Flow {endpoint} {r.status_code}: {r.text}")
         return r.json()
 
     def create_customer(self, name: str, email: str, external_id: str) -> dict:
