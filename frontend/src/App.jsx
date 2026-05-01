@@ -50,12 +50,6 @@ function HomeRoute() {
 
   return (
     <>
-      {screen === 'confirming_sub' && (
-        <div className="login-wrap fade-up">
-          <div className="spinner" />
-          <p style={{ color: 'var(--fg-2)', fontSize: '14px' }}>Activando tu Plan Pro…</p>
-        </div>
-      )}
       {screen === 'upload' && (
         <UploadScreen onStart={handleStart} onAnonLimit={() => setScreen('anon_limit')} />
       )}
@@ -80,10 +74,11 @@ function HomeRoute() {
 }
 
 function AppShell() {
-  const { session } = useAuth();
-  const navigate    = useNavigate();
+  const { user, session } = useAuth();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
 
-  // Detect return from Flow payment
+  // Detect return from Flow payment — runs once on mount
   useEffect(() => {
     const params  = new URLSearchParams(window.location.search);
     const flowTok = params.get('token');
@@ -92,9 +87,10 @@ function AppShell() {
 
     localStorage.removeItem('dv_flow_pending');
     window.history.replaceState({}, '', window.location.pathname);
+    setConfirming(true);
 
     supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!s) return;
+      if (!s) { setConfirming(false); return; }
       fetch(`${API_BASE}/subscription/confirm`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}` },
@@ -102,10 +98,12 @@ function AppShell() {
       })
         .then(r => r.json())
         .then(d => { if (d.plan === 'pro') navigate('/perfil'); })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setConfirming(false));
     });
   }, []); // eslint-disable-line
 
+  // Spinner during auth hydration
   if (session === undefined) {
     return (
       <div className="shell">
@@ -120,13 +118,20 @@ function AppShell() {
     <div className="shell">
       <Nav />
       <main className="main">
-        <Routes>
-          <Route path="/"       element={<HomeRoute />} />
-          <Route path="/perfil" element={<ProfileScreen />} />
-          <Route path="/planes" element={<PlansScreen />} />
-          <Route path="/login"  element={<LoginScreen />} />
-          <Route path="*"       element={<Navigate to="/" replace />} />
-        </Routes>
+        {confirming ? (
+          <div className="login-wrap fade-up">
+            <div className="spinner" />
+            <p style={{ color: 'var(--fg-2)', fontSize: '14px' }}>Activando tu Plan Pro…</p>
+          </div>
+        ) : (
+          <Routes>
+            <Route path="/"       element={<HomeRoute />} />
+            <Route path="/perfil" element={user ? <ProfileScreen /> : <Navigate to="/login" replace />} />
+            <Route path="/planes" element={<PlansScreen />} />
+            <Route path="/login"  element={user ? <Navigate to="/perfil" replace /> : <LoginScreen />} />
+            <Route path="*"       element={<Navigate to="/" replace />} />
+          </Routes>
+        )}
       </main>
       <footer className="footer">
         <span>© 2025 DocVerify — Verificación forense de documentos</span>

@@ -26,20 +26,22 @@ export default function PlansScreen() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [subInfo,  setSubInfo]  = useState(null);
-  const [loading,  setLoading]  = useState(false);
-  const [error,    setError]    = useState(null);
+  const [subInfo,     setSubInfo]     = useState(null);
+  const [subLoading,  setSubLoading]  = useState(true);
+  const [loading,     setLoading]     = useState(false);
+  const [error,       setError]       = useState(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) { setSubLoading(false); return; }
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) return;
+      if (!session) { setSubLoading(false); return; }
       fetch(`${API_BASE}/subscription/status`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
         .then(r => r.json())
         .then(d => setSubInfo(d))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setSubLoading(false));
     });
   }, [user]);
 
@@ -78,8 +80,10 @@ export default function PlansScreen() {
 
       <div className="plans-grid">
         {/* Plan Gratuito */}
-        <div className={`plan-card${!isPro ? ' plan-card--current' : ''}`}>
-          {!isPro && <span className="plan-badge plan-badge--current">Tu plan actual</span>}
+        <div className={`plan-card${!subLoading && !isPro ? ' plan-card--current' : ''}`}>
+          {!subLoading && !isPro && (
+            <span className="plan-badge plan-badge--current">Tu plan actual</span>
+          )}
           <div className="plan-name">Gratuito</div>
           <div className="plan-price">
             <span className="plan-amount">$0</span>
@@ -91,16 +95,17 @@ export default function PlansScreen() {
             ))}
           </ul>
           <button className="btn btn-ghost plan-btn" disabled>
-            {isPro ? 'Plan anterior' : 'Plan actual'}
+            {!subLoading && isPro ? 'Plan anterior' : 'Plan actual'}
           </button>
         </div>
 
         {/* Plan Pro */}
-        <div className={`plan-card plan-card--pro${isPro ? ' plan-card--current' : ''}`}>
-          {isPro
-            ? <span className="plan-badge plan-badge--pro">Tu plan actual</span>
-            : <span className="plan-badge plan-badge--pro">Recomendado</span>
-          }
+        <div className={`plan-card plan-card--pro${!subLoading && isPro ? ' plan-card--current' : ''}`}>
+          {!subLoading && (
+            <span className="plan-badge plan-badge--pro">
+              {isPro ? 'Tu plan actual' : 'Recomendado'}
+            </span>
+          )}
           <div className="plan-name">Pro</div>
           <div className="plan-price">
             <span className="plan-amount">$9.990</span>
@@ -111,7 +116,11 @@ export default function PlansScreen() {
               <li key={f}><span className="pf-check pf-check--pro">✓</span>{f}</li>
             ))}
           </ul>
-          {isPro ? (
+          {subLoading ? (
+            <button className="btn btn-primary plan-btn" disabled>
+              <div className="spinner" style={{ width: '14px', height: '14px' }} />
+            </button>
+          ) : isPro ? (
             <button className="btn btn-ghost plan-btn" disabled>Activo</button>
           ) : (
             <button

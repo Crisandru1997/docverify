@@ -5,9 +5,15 @@ import { useAuth } from '../context/AuthContext';
 export default function Nav() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+
   const meta   = user?.user_metadata ?? {};
   const avatar = meta.avatar_url || meta.picture;
   const name   = meta.full_name || meta.name || user?.email;
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/');
+  };
 
   return (
     <nav className="nav">
@@ -26,13 +32,12 @@ export default function Nav() {
               }
               <span className="nav-user-name">{name}</span>
             </button>
-            <button className="nav-btn" onClick={logout}>Salir</button>
+            <button className="nav-btn" onClick={handleLogout}>Salir</button>
           </>
         ) : (
-          <>
-            <button className="nav-btn" onClick={() => navigate('/login')}>Iniciar sesión</button>
-            <span className="nav-pill">En línea</span>
-          </>
+          <button className="nav-btn nav-btn--cta" onClick={() => navigate('/login')}>
+            Iniciar sesión
+          </button>
         )}
       </div>
     </nav>

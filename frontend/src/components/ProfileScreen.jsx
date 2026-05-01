@@ -57,13 +57,14 @@ export default function ProfileScreen() {
 
   const [usage,      setUsage]      = useState(null);
   const [subInfo,    setSubInfo]    = useState(null);
+  const [subLoading, setSubLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [history,    setHistory]    = useState(null);
   const [payments,   setPayments]   = useState(null);
   const [viewingId,  setViewingId]  = useState(null);
 
   useEffect(() => {
-    if (!user) { navigate('/login'); return; }
+    if (!user) return;
 
     supabase
       .from('analyses')
@@ -89,13 +90,14 @@ export default function ProfileScreen() {
       .then(({ data }) => setPayments(data ?? []));
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) return;
+      if (!session) { setSubLoading(false); return; }
       fetch(`${API_BASE}/subscription/status`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
         .then(r => r.json())
         .then(d => setSubInfo(d))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setSubLoading(false));
     });
   }, [user]); // eslint-disable-line
 
@@ -136,8 +138,8 @@ export default function ProfileScreen() {
   const meta      = user.user_metadata ?? {};
   const name      = meta.full_name || meta.name || user.email;
   const avatar    = meta.avatar_url || meta.picture;
-  const isPro     = subInfo?.plan === 'pro' && subInfo?.status === 'active';
-  const isExpired = subInfo?.status === 'expired';
+  const isPro     = !subLoading && subInfo?.plan === 'pro' && subInfo?.status === 'active';
+  const isExpired = !subLoading && subInfo?.status === 'expired';
   const pct       = usage !== null ? Math.min(100, Math.round((usage / MONTHLY_LIMIT) * 100)) : 0;
   const atLimit   = !isPro && usage >= MONTHLY_LIMIT;
   const resetDate = nextResetDate();
@@ -154,7 +156,7 @@ export default function ProfileScreen() {
     return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
   })();
 
-  const showPayments = isPro || (payments !== null && payments.length > 0);
+  const showPayments = (!subLoading && isPro) || (payments !== null && payments.length > 0);
 
   return (
     <div className="profile-wrap fade-up">
@@ -168,9 +170,11 @@ export default function ProfileScreen() {
         <div className="profile-info">
           <div className="profile-name">{name}</div>
           <div className="profile-email">{user.email}</div>
-          {isPro
-            ? <span className="plan-badge plan-badge--pro" style={{ marginTop: '8px', display: 'inline-flex' }}>✦ Plan Pro</span>
-            : <span className="nav-pill" style={{ marginTop: '8px' }}>Plan Gratuito</span>
+          {subLoading
+            ? <span className="plan-badge-loading" style={{ marginTop: '8px' }} />
+            : isPro
+              ? <span className="plan-badge plan-badge--pro" style={{ marginTop: '8px', display: 'inline-flex' }}>✦ Plan Pro</span>
+              : <span className="nav-pill" style={{ marginTop: '8px' }}>Plan Gratuito</span>
           }
         </div>
       </div>
@@ -181,8 +185,16 @@ export default function ProfileScreen() {
         {/* Columna izquierda: plan + uso + sesión */}
         <div className="profile-col">
 
+          {/* Skeleton mientras carga el plan */}
+          {subLoading && (
+            <div className="usage-card">
+              <div className="skeleton-line" style={{ width: '60%', height: '14px', marginBottom: '10px' }} />
+              <div className="skeleton-line" style={{ width: '40%', height: '11px' }} />
+            </div>
+          )}
+
           {/* Plan Pro activo */}
-          {isPro && (
+          {!subLoading && isPro && (
             <div className="usage-card">
               <div className="usage-head">
                 <span className="usage-label">✦ Plan Pro activo</span>
@@ -211,7 +223,7 @@ export default function ProfileScreen() {
           )}
 
           {/* Plan expirado */}
-          {isExpired && (
+          {!subLoading && isExpired && (
             <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
               <p style={{ fontSize: '13px', color: 'var(--danger)', marginBottom: '10px' }}>
                 Tu Plan Pro venció. Renuévalo para seguir con análisis ilimitados.
@@ -223,7 +235,7 @@ export default function ProfileScreen() {
           )}
 
           {/* Suscripción cancelada */}
-          {subInfo?.status === 'cancelled' && (
+          {!subLoading && subInfo?.status === 'cancelled' && (
             <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
               <p style={{ fontSize: '13px', color: 'var(--danger)' }}>
                 Suscripción cancelada.
@@ -238,7 +250,7 @@ export default function ProfileScreen() {
           )}
 
           {/* Uso mensual — solo Free */}
-          {!isPro && (
+          {!subLoading && !isPro && (
             <div className="usage-card">
               <div className="usage-head">
                 <span className="usage-label">Análisis este mes</span>
