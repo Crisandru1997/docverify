@@ -17,6 +17,7 @@ from werkzeug.utils import secure_filename
 
 from analyzers import analyze_file
 from analyzers.veryfi_analyzer import analyze_with_veryfi
+from flow_client import FlowClient
 
 # ── App setup ────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,15 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 
 MONTHLY_LIMIT = 20
 ANON_LIMIT    = 3
+
+flow = FlowClient(
+    api_key    = os.environ.get("FLOW_API_KEY", ""),
+    secret_key = os.environ.get("FLOW_SECRET_KEY", ""),
+    sandbox    = os.getenv("FLOW_SANDBOX", "true").lower() == "true",
+)
+FLOW_PLAN_ID     = os.environ.get("FLOW_PLAN_ID", "")
+FRONTEND_URL     = os.environ.get("FRONTEND_URL", "https://www.docverify.cl")
+FLOW_API_KEY_SET = bool(os.environ.get("FLOW_API_KEY") and os.environ.get("FLOW_SECRET_KEY"))
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -174,9 +184,10 @@ def upload():
         user_id, err = _require_auth()
         if err:
             return err
-        allowed, reset_date = _check_monthly_limit(user_id)
-        if not allowed:
-            return jsonify({"error": "limit_reached", "reset_date": reset_date}), 429
+        if not _is_pro(user_id):
+            allowed, reset_date = _check_monthly_limit(user_id)
+            if not allowed:
+                return jsonify({"error": "limit_reached", "reset_date": reset_date}), 429
     else:
         ip = _get_client_ip()
         allowed, _ = _check_anon_limit(ip)
@@ -327,6 +338,184 @@ def get_report(file_id):
         download_name=f"docverify-{safe_name}.txt",
         mimetype="text/plain",
     )
+
+
+# ── Subscription helpers ──────────────────────────────────────────────────────
+
+def _get_or_create_flow_customer(user_id: str, email: str, name: str) -> dict:
+    row = (
+        supabase_client.table("subscriptions")
+        .select("flow_customer_id")
+        .eq("user_id", user_id)
+        .maybe_single()
+        .execute()
+    )
+    if row.data and row.data.get("flow_customer_id"):
+        return {"customerId": row.data["flow_customer_id"]}
+
+    customer = flow.create_customer(name=name, email=email, external_id=user_id)
+    supabase_client.table("subscriptions").upsert(
+        {"user_id": user_id, "flow_customer_id": customer["customerId"], "plan": "free", "status": "inactive"},
+        on_conflict="user_id",
+    ).execute()
+    return customer
+
+
+def _is_pro(user_id: str) -> bool:
+    try:
+        row = (
+            supabase_client.table("subscriptions")
+            .select("plan,status")
+            .eq("user_id", user_id)
+            .maybe_single()
+            .execute()
+        )
+        return bool(row.data and row.data.get("plan") == "pro" and row.data.get("status") == "active")
+    except Exception:
+        return False
+
+
+# ── Subscription routes ───────────────────────────────────────────────────────
+
+@app.route("/subscription/start", methods=["POST"])
+def subscription_start():
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token:
+        return jsonify({"error": "auth_required"}), 401
+    try:
+        user_resp = supabase_client.auth.get_user(token)
+        user = user_resp.user
+    except Exception:
+        return jsonify({"error": "invalid_token"}), 401
+
+    if not FLOW_API_KEY_SET:
+        return jsonify({"error": "Flow no configurado"}), 503
+
+    try:
+        meta     = user.user_metadata or {}
+        name     = meta.get("full_name") or meta.get("name") or user.email
+        customer = _get_or_create_flow_customer(user.id, user.email, name)
+        result   = flow.register_card(customer["customerId"], FRONTEND_URL)
+        return jsonify({"redirect_url": f"{result['url']}?token={result['token']}"})
+    except Exception:
+        app.logger.exception("subscription_start failed")
+        return jsonify({"error": "Error al iniciar suscripción"}), 500
+
+
+@app.route("/subscription/confirm", methods=["POST"])
+def subscription_confirm():
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token:
+        return jsonify({"error": "auth_required"}), 401
+    try:
+        user_resp = supabase_client.auth.get_user(token)
+        user_id   = user_resp.user.id
+    except Exception:
+        return jsonify({"error": "invalid_token"}), 401
+
+    data       = request.get_json(silent=True) or {}
+    flow_token = data.get("token")
+    if not flow_token:
+        return jsonify({"error": "token requerido"}), 400
+
+    try:
+        reg_status  = flow.get_register_status(flow_token)
+        customer_id = reg_status.get("customerId")
+        if not customer_id:
+            return jsonify({"error": "Registro de tarjeta no completado"}), 400
+
+        sub = flow.create_subscription(FLOW_PLAN_ID, customer_id)
+        supabase_client.table("subscriptions").upsert(
+            {
+                "user_id":               user_id,
+                "plan":                  "pro",
+                "flow_customer_id":      customer_id,
+                "flow_subscription_id":  sub.get("subscriptionId"),
+                "status":                "active",
+                "current_period_end":    sub.get("next_invoice_date"),
+                "updated_at":            date.today().isoformat(),
+            },
+            on_conflict="user_id",
+        ).execute()
+        return jsonify({"plan": "pro"})
+    except Exception:
+        app.logger.exception("subscription_confirm failed")
+        return jsonify({"error": "Error al confirmar suscripción"}), 500
+
+
+@app.route("/subscription/cancel", methods=["POST"])
+def subscription_cancel():
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token:
+        return jsonify({"error": "auth_required"}), 401
+    try:
+        user_resp = supabase_client.auth.get_user(token)
+        user_id   = user_resp.user.id
+    except Exception:
+        return jsonify({"error": "invalid_token"}), 401
+
+    try:
+        row = (
+            supabase_client.table("subscriptions")
+            .select("flow_subscription_id")
+            .eq("user_id", user_id)
+            .maybe_single()
+            .execute()
+        )
+        sub_id = row.data and row.data.get("flow_subscription_id")
+        if sub_id:
+            flow.cancel_subscription(sub_id)
+        supabase_client.table("subscriptions").update(
+            {"status": "cancelled", "updated_at": date.today().isoformat()}
+        ).eq("user_id", user_id).execute()
+        return jsonify({"cancelled": True})
+    except Exception:
+        app.logger.exception("subscription_cancel failed")
+        return jsonify({"error": "Error al cancelar suscripción"}), 500
+
+
+@app.route("/subscription/status", methods=["GET"])
+def subscription_status():
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token:
+        return jsonify({"error": "auth_required"}), 401
+    try:
+        user_resp = supabase_client.auth.get_user(token)
+        user_id   = user_resp.user.id
+    except Exception:
+        return jsonify({"error": "invalid_token"}), 401
+
+    try:
+        row = (
+            supabase_client.table("subscriptions")
+            .select("plan,status,current_period_end")
+            .eq("user_id", user_id)
+            .maybe_single()
+            .execute()
+        )
+        if row.data:
+            return jsonify(row.data)
+        return jsonify({"plan": "free", "status": "inactive", "current_period_end": None})
+    except Exception:
+        return jsonify({"plan": "free", "status": "inactive", "current_period_end": None})
+
+
+@app.route("/flow/webhook", methods=["POST"])
+def flow_webhook():
+    wh_token = request.form.get("token")
+    if not wh_token:
+        return "", 400
+    try:
+        payment = flow.get_payment_status(wh_token)
+        if payment.get("status") == 2:  # 2 = pagado exitosamente
+            customer_id = payment.get("customerId")
+            if customer_id:
+                supabase_client.table("subscriptions").update(
+                    {"status": "active", "updated_at": date.today().isoformat()}
+                ).eq("flow_customer_id", customer_id).execute()
+    except Exception:
+        app.logger.exception("flow webhook error")
+    return "", 200
 
 
 @app.route("/healthz", methods=["GET"])

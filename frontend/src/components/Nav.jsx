@@ -1,7 +1,7 @@
 import { IcoShield } from './Icons';
 import { useAuth } from '../context/AuthContext';
 
-export default function Nav({ onHome, onProfile }) {
+export default function Nav({ onHome, onProfile, onPlans }) {
   const { user, logout } = useAuth();
   const meta   = user?.user_metadata ?? {};
   const avatar = meta.avatar_url || meta.picture;
@@ -16,6 +16,7 @@ export default function Nav({ onHome, onProfile }) {
       <div className="nav-right">
         {user ? (
           <>
+            <button className="nav-btn" onClick={onPlans}>Planes</button>
             <button className="nav-btn nav-user-btn" onClick={onProfile}>
               {avatar
                 ? <img src={avatar} alt={name} className="nav-avatar" />

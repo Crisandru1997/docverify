@@ -447,6 +447,59 @@ body {
 
 .rec-text { font-size: 13px; color: var(--fg-2); line-height: 1.6; }
 
+/* ── Plans screen ────────────────────────────────── */
+.plans-wrap {
+  max-width: 760px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 24px;
+}
+.plans-hdr    { text-align: center; }
+.plans-title  { font-size: clamp(22px, 3vw, 30px); font-weight: 700; letter-spacing: -0.02em; }
+.plans-sub    { font-size: 14px; color: var(--muted); margin-top: 6px; }
+
+.plans-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+}
+@media (max-width: 600px) { .plans-grid { grid-template-columns: 1fr; } }
+
+.plan-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-lg); padding: 28px 24px;
+  display: flex; flex-direction: column; gap: 16px;
+  position: relative;
+}
+.plan-card--pro     { border-color: var(--accent-bdr); background: var(--accent-bg); }
+.plan-card--current { border-width: 2px; }
+
+.plan-badge {
+  display: inline-flex; align-items: center;
+  font-size: 11px; font-weight: 600; padding: 3px 10px;
+  border-radius: 20px; letter-spacing: 0.04em;
+  font-family: var(--mono);
+}
+.plan-badge--current { background: var(--surface-3); color: var(--fg-2); border: 1px solid var(--border-2); }
+.plan-badge--pro     { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-bdr); }
+
+.plan-name   { font-size: 18px; font-weight: 700; }
+.plan-price  { display: flex; align-items: baseline; gap: 2px; }
+.plan-amount { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.plan-period { font-size: 13px; color: var(--muted); }
+
+.plan-features {
+  list-style: none; display: flex; flex-direction: column; gap: 8px;
+  flex: 1;
+}
+.plan-features li {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: 13px; color: var(--fg-2); line-height: 1.5;
+}
+.pf-check        { font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+.pf-check--ok    { color: var(--success); }
+.pf-check--pro   { color: var(--accent); }
+
+.plan-btn        { width: 100%; justify-content: center; }
+.plan-login-note { font-size: 11px; color: var(--muted); text-align: center; }
+.plans-footer-note { font-size: 12px; color: var(--muted); text-align: center; }
+
 /* ── Anonymous limit screen ──────────────────────── */
 .anon-limit-wrap {
   max-width: 420px; margin: 40px auto 0;
