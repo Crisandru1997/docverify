@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabase';
 import { IcoBack } from './Icons';
@@ -21,26 +22,41 @@ const PRO_FEATURES = [
   'Acceso anticipado a nuevas funciones',
 ];
 
-export default function PlansScreen({ onBack, currentPlan = 'free', currentStatus = 'inactive' }) {
+export default function PlansScreen() {
+  const navigate = useNavigate();
   const { user } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [error,   setError]   = useState(null);
 
-  const isPro = currentPlan === 'pro' && currentStatus === 'active';
+  const [subInfo,  setSubInfo]  = useState(null);
+  const [loading,  setLoading]  = useState(false);
+  const [error,    setError]    = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) return;
+      fetch(`${API_BASE}/subscription/status`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+        .then(r => r.json())
+        .then(d => setSubInfo(d))
+        .catch(() => {});
+    });
+  }, [user]);
+
+  const isPro = subInfo?.plan === 'pro' && subInfo?.status === 'active';
 
   const handleSubscribe = async () => {
-    if (!user) return;
+    if (!user) { navigate('/login'); return; }
     setLoading(true);
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${API_BASE}/subscription/start`, {
+      const res  = await fetch(`${API_BASE}/subscription/start`, {
         method:  'POST',
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al iniciar suscripción');
-      // Guardar flag antes de redirigir
       localStorage.setItem('dv_flow_pending', 'true');
       window.location.href = data.redirect_url;
     } catch (err) {
@@ -51,7 +67,7 @@ export default function PlansScreen({ onBack, currentPlan = 'free', currentStatu
 
   return (
     <div className="plans-wrap fade-up">
-      <button className="btn btn-ghost" onClick={onBack} style={{ alignSelf: 'flex-start' }}>
+      <button className="btn btn-ghost" onClick={() => navigate(-1)} style={{ alignSelf: 'flex-start' }}>
         <IcoBack /> Volver
       </button>
 
@@ -101,13 +117,10 @@ export default function PlansScreen({ onBack, currentPlan = 'free', currentStatu
             <button
               className="btn btn-primary plan-btn"
               onClick={handleSubscribe}
-              disabled={loading || !user}
+              disabled={loading}
             >
-              {loading ? 'Redirigiendo…' : 'Suscribirse →'}
+              {loading ? 'Redirigiendo…' : user ? 'Suscribirse →' : 'Iniciar sesión para suscribirte →'}
             </button>
-          )}
-          {!user && (
-            <p className="plan-login-note">Inicia sesión para suscribirte</p>
           )}
         </div>
       </div>

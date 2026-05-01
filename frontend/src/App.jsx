@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { supabase } from './supabase';
 import Nav from './components/Nav';
@@ -8,61 +9,24 @@ import ResultsScreen from './components/ResultsScreen';
 import ProfileScreen from './components/ProfileScreen';
 import PlansScreen from './components/PlansScreen';
 import AnonLimitScreen from './components/AnonLimitScreen';
+import LoginScreen from './components/LoginScreen';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 
-function AppInner() {
-  const { user, session } = useAuth();
-  const [screen,  setScreen]  = useState('upload');
-  const [file,    setFile]    = useState(null);
-  const [result,  setResult]  = useState(null);
-  const [error,   setError]   = useState(null);
-  const [subInfo, setSubInfo] = useState(null); // {plan, status, current_period_end}
+function HomeRoute() {
+  const location  = useLocation();
+  const navigate  = useNavigate();
+  const initState = location.state;
 
-  // Cargar estado de suscripción cuando el usuario ya está autenticado
+  const [screen, setScreen] = useState(initState?.screen || 'upload');
+  const [file,   setFile]   = useState(initState?.file   || null);
+  const [result, setResult] = useState(initState?.result || null);
+  const [error,  setError]  = useState(null);
+
+  // Clear router state so a refresh doesn't re-apply it
   useEffect(() => {
-    if (!user || !session) return;
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!s) return;
-      fetch(`${API_BASE}/subscription/status`, {
-        headers: { Authorization: `Bearer ${s.access_token}` },
-      })
-        .then(r => r.json())
-        .then(d => setSubInfo(d))
-        .catch(() => {});
-    });
-  }, [user]);
-
-  // Detectar retorno desde Flow (registro de tarjeta completado)
-  useEffect(() => {
-    const params  = new URLSearchParams(window.location.search);
-    const flowTok = params.get('token');
-    const pending = localStorage.getItem('dv_flow_pending');
-    if (!flowTok || pending !== 'true') return;
-
-    localStorage.removeItem('dv_flow_pending');
-    window.history.replaceState({}, '', window.location.pathname);
-    setScreen('confirming_sub');
-
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!s) { setScreen('upload'); return; }
-      fetch(`${API_BASE}/subscription/confirm`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}` },
-        body:    JSON.stringify({ token: flowTok }),
-      })
-        .then(r => r.json())
-        .then(d => {
-          if (d.plan === 'pro') {
-            setSubInfo({ plan: 'pro', status: 'active' });
-            setScreen('profile');
-          } else {
-            setScreen('upload');
-          }
-        })
-        .catch(() => setScreen('upload'));
-    });
-  }, []);
+    if (initState) navigate('/', { replace: true, state: null });
+  }, []); // eslint-disable-line
 
   const handleStart = useCallback((f) => {
     setFile(f); setError(null); setScreen('analyzing');
@@ -80,26 +44,67 @@ function AppInner() {
     }
   }, []);
 
-  const handleAnonLimit = useCallback(() => setScreen('anon_limit'), []);
-  const handleReset     = useCallback(() => {
+  const handleReset = useCallback(() => {
     setFile(null); setResult(null); setError(null); setScreen('upload');
   }, []);
 
-  const handleViewResult = useCallback(async (id) => {
-    try {
-      const { data: { session: s } } = await supabase.auth.getSession();
-      const headers = s ? { Authorization: `Bearer ${s.access_token}` } : {};
-      const r = await fetch(`${API_BASE}/result/${id}`, { headers });
-      const data = await r.json();
-      if (data && data.score !== undefined) {
-        setResult(data);
-        setFile({ name: data.filename });
-        setScreen('results');
-      }
-    } catch {
-      // silently fail
-    }
-  }, []);
+  return (
+    <>
+      {screen === 'confirming_sub' && (
+        <div className="login-wrap fade-up">
+          <div className="spinner" />
+          <p style={{ color: 'var(--fg-2)', fontSize: '14px' }}>Activando tu Plan Pro…</p>
+        </div>
+      )}
+      {screen === 'upload' && (
+        <UploadScreen onStart={handleStart} onAnonLimit={() => setScreen('anon_limit')} />
+      )}
+      {screen === 'analyzing' && (
+        <AnalyzingScreen file={file} onDone={handleDone} onError={handleError} />
+      )}
+      {screen === 'results' && (
+        <ResultsScreen file={file} result={result} onReset={handleReset} />
+      )}
+      {screen === 'anon_limit' && (
+        <AnonLimitScreen onBack={handleReset} />
+      )}
+      {screen === 'error' && (
+        <div className="error-wrap fade-up">
+          <h2>Error en el análisis</h2>
+          <p>{error || 'No se pudo completar el análisis del documento.'}</p>
+          <button className="btn btn-ghost" onClick={handleReset}>← Volver al inicio</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function AppShell() {
+  const { session } = useAuth();
+  const navigate    = useNavigate();
+
+  // Detect return from Flow payment
+  useEffect(() => {
+    const params  = new URLSearchParams(window.location.search);
+    const flowTok = params.get('token');
+    const pending = localStorage.getItem('dv_flow_pending');
+    if (!flowTok || pending !== 'true') return;
+
+    localStorage.removeItem('dv_flow_pending');
+    window.history.replaceState({}, '', window.location.pathname);
+
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (!s) return;
+      fetch(`${API_BASE}/subscription/confirm`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}` },
+        body:    JSON.stringify({ token: flowTok }),
+      })
+        .then(r => r.json())
+        .then(d => { if (d.plan === 'pro') navigate('/perfil'); })
+        .catch(() => {});
+    });
+  }, []); // eslint-disable-line
 
   if (session === undefined) {
     return (
@@ -113,47 +118,15 @@ function AppInner() {
 
   return (
     <div className="shell">
-      <Nav
-        onHome={handleReset}
-        onProfile={user ? () => setScreen('profile') : undefined}
-        onPlans={() => setScreen('plans')}
-      />
+      <Nav />
       <main className="main">
-        {screen === 'confirming_sub' && (
-          <div className="login-wrap fade-up">
-            <div className="spinner" />
-            <p style={{ color: 'var(--fg-2)', fontSize: '14px' }}>Activando tu Plan Pro…</p>
-          </div>
-        )}
-        {screen === 'profile' && user && (
-          <ProfileScreen onBack={handleReset} onPlans={() => setScreen('plans')} subInfo={subInfo} onViewResult={handleViewResult} />
-        )}
-        {screen === 'plans' && (
-          <PlansScreen
-            onBack={screen === 'profile' ? () => setScreen('profile') : handleReset}
-            currentPlan={subInfo?.plan}
-            currentStatus={subInfo?.status}
-          />
-        )}
-        {screen === 'upload' && (
-          <UploadScreen onStart={handleStart} onAnonLimit={handleAnonLimit} />
-        )}
-        {screen === 'analyzing' && (
-          <AnalyzingScreen file={file} onDone={handleDone} onError={handleError} />
-        )}
-        {screen === 'results' && (
-          <ResultsScreen file={file} result={result} onReset={handleReset} />
-        )}
-        {screen === 'anon_limit' && (
-          <AnonLimitScreen onBack={handleReset} />
-        )}
-        {screen === 'error' && (
-          <div className="error-wrap fade-up">
-            <h2>Error en el análisis</h2>
-            <p>{error || 'No se pudo completar el análisis del documento.'}</p>
-            <button className="btn btn-ghost" onClick={handleReset}>← Volver al inicio</button>
-          </div>
-        )}
+        <Routes>
+          <Route path="/"       element={<HomeRoute />} />
+          <Route path="/perfil" element={<ProfileScreen />} />
+          <Route path="/planes" element={<PlansScreen />} />
+          <Route path="/login"  element={<LoginScreen />} />
+          <Route path="*"       element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
       <footer className="footer">
         <span>© 2025 DocVerify — Verificación forense de documentos</span>
@@ -172,7 +145,9 @@ function AppInner() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppInner />
+      <BrowserRouter>
+        <AppShell />
+      </BrowserRouter>
     </AuthProvider>
   );
 }

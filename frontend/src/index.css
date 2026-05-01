@@ -347,8 +347,18 @@ body {
 
 /* ── Profile ─────────────────────────────────────── */
 .profile-wrap {
-  max-width: 480px; margin: 0 auto;
+  max-width: 860px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 16px;
+}
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  gap: 16px;
+  align-items: start;
+}
+.profile-col { display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 680px) {
+  .profile-layout { grid-template-columns: 1fr; }
 }
 .profile-card {
   display: flex; align-items: center; gap: 20px;

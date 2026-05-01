@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabase';
-import { IcoBack } from './Icons';
 
 const MONTHLY_LIMIT = 20;
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
@@ -12,7 +12,7 @@ function startOfMonth() {
 }
 
 function nextResetDate() {
-  const d = new Date();
+  const d    = new Date();
   const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
   return next.toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
 }
@@ -43,17 +43,27 @@ function scoreBg(score) {
   return 'var(--danger-bg)';
 }
 
-export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp, onViewResult }) {
+function ChevronRight() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--muted)', flexShrink: 0 }}>
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}
+
+export default function ProfileScreen() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
   const [usage,      setUsage]      = useState(null);
-  const [subInfo,    setSubInfo]    = useState(subInfoProp ?? null);
+  const [subInfo,    setSubInfo]    = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [history,    setHistory]    = useState(null);
   const [payments,   setPayments]   = useState(null);
   const [viewingId,  setViewingId]  = useState(null);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) { navigate('/login'); return; }
 
     supabase
       .from('analyses')
@@ -87,7 +97,7 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp, o
         .then(d => setSubInfo(d))
         .catch(() => {});
     });
-  }, [user]);
+  }, [user]); // eslint-disable-line
 
   const handleCancel = async () => {
     if (!confirm('¿Cancelar tu suscripción Pro? Mantendrás el acceso hasta el fin del período actual.')) return;
@@ -106,9 +116,18 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp, o
   };
 
   const handleViewResult = async (id) => {
-    if (!onViewResult) return;
     setViewingId(id);
-    await onViewResult(id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers = session ? { Authorization: `Bearer ${session.access_token}` } : {};
+      const r    = await fetch(`${API_BASE}/result/${id}`, { headers });
+      const data = await r.json();
+      if (data?.score !== undefined) {
+        navigate('/', { state: { screen: 'results', result: data, file: { name: data.filename } } });
+      }
+    } catch {
+      // silently fail
+    }
     setViewingId(null);
   };
 
@@ -135,13 +154,12 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp, o
     return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
   })();
 
+  const showPayments = isPro || (payments !== null && payments.length > 0);
+
   return (
     <div className="profile-wrap fade-up">
-      <button className="btn btn-ghost" onClick={onBack} style={{ alignSelf: 'flex-start' }}>
-        <IcoBack /> Volver
-      </button>
 
-      {/* ── Tarjeta de usuario ── */}
+      {/* ── Header: avatar + datos de usuario ── */}
       <div className="profile-card">
         {avatar
           ? <img src={avatar} alt={name} className="profile-avatar" />
@@ -157,201 +175,209 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp, o
         </div>
       </div>
 
-      {/* ── Plan Pro activo ── */}
-      {isPro && (
-        <div className="usage-card">
-          <div className="usage-head">
-            <span className="usage-label">✦ Plan Pro activo</span>
-            <span className="usage-count">Ilimitado</span>
-          </div>
-          {subInfo?.current_period_end && (
-            <p className="usage-reset">Vence el {fmtDate(subInfo.current_period_end)}</p>
-          )}
-          {daysLeft !== null && daysLeft <= 7 && (
-            <div className="renewal-warning">
-              ⚠ Vence en {daysLeft} día{daysLeft !== 1 ? 's' : ''}.
-              <button className="btn btn-primary" onClick={onPlans} style={{ marginTop: '8px', fontSize: '12px' }}>
-                Renovar ahora
-              </button>
-            </div>
-          )}
-          <button
-            className="btn btn-ghost"
-            onClick={handleCancel}
-            disabled={cancelling}
-            style={{ marginTop: '12px', fontSize: '12px', color: 'var(--danger)', borderColor: 'var(--danger)' }}
-          >
-            {cancelling ? 'Cancelando…' : 'Cancelar suscripción'}
-          </button>
-        </div>
-      )}
+      {/* ── Layout 2 columnas ── */}
+      <div className="profile-layout">
 
-      {/* ── Plan expirado ── */}
-      {isExpired && (
-        <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
-          <p style={{ fontSize: '13px', color: 'var(--danger)', marginBottom: '10px' }}>
-            Tu Plan Pro venció. Renuévalo para seguir con análisis ilimitados.
-          </p>
-          <button className="btn btn-primary" onClick={onPlans} style={{ fontSize: '13px' }}>
-            Renovar Plan Pro →
-          </button>
-        </div>
-      )}
+        {/* Columna izquierda: plan + uso + sesión */}
+        <div className="profile-col">
 
-      {/* ── Suscripción cancelada ── */}
-      {subInfo?.status === 'cancelled' && (
-        <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
-          <p style={{ fontSize: '13px', color: 'var(--danger)' }}>
-            Suscripción cancelada.
-            {subInfo.current_period_end
-              ? ` Mantienes acceso Pro hasta el ${fmtDate(subInfo.current_period_end)}.`
-              : ''}
-          </p>
-          <button className="btn btn-primary" onClick={onPlans} style={{ marginTop: '10px', fontSize: '13px' }}>
-            Renovar suscripción
-          </button>
-        </div>
-      )}
-
-      {/* ── Uso mensual (solo free) ── */}
-      {!isPro && (
-        <div className="usage-card">
-          <div className="usage-head">
-            <span className="usage-label">Análisis este mes</span>
-            <span className="usage-count">{usage !== null ? usage : '—'} / {MONTHLY_LIMIT}</span>
-          </div>
-          <div className="prog-track" style={{ marginTop: '10px' }}>
-            <div
-              className="prog-fill"
-              style={{
-                width: `${pct}%`,
-                background: barColor,
-                transition: 'width 0.6s ease',
-              }}
-            />
-          </div>
-          {atLimit
-            ? <p className="usage-warn">Límite alcanzado. Se reinicia el {resetDate}.</p>
-            : pct >= 75
-              ? <p className="usage-warn" style={{ color: 'var(--warning)' }}>
-                  {MONTHLY_LIMIT - usage} análisis restantes. Se reinicia el {resetDate}.
-                </p>
-              : <p className="usage-reset">Se reinicia el {resetDate}</p>
-          }
-          <button className="btn btn-primary" onClick={onPlans} style={{ marginTop: '12px', fontSize: '13px' }}>
-            Ver Plan Pro →
-          </button>
-        </div>
-      )}
-
-      {/* ── Historial de documentos ── */}
-      <div className="usage-card">
-        <div className="usage-head" style={{ marginBottom: '14px' }}>
-          <span className="usage-label">Historial de análisis</span>
-          {history !== null && (
-            <span className="usage-count">{history.length} {history.length === 1 ? 'documento' : 'documentos'}</span>
-          )}
-        </div>
-
-        {history === null && (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
-            <div className="spinner" style={{ width: '20px', height: '20px' }} />
-          </div>
-        )}
-
-        {history !== null && history.length === 0 && (
-          <p style={{ fontSize: '13px', color: 'var(--muted)', textAlign: 'center', padding: '12px 0' }}>
-            Aún no has analizado ningún documento.
-          </p>
-        )}
-
-        {history !== null && history.length > 0 && (
-          <div className="hist-list">
-            {history.map(item => (
+          {/* Plan Pro activo */}
+          {isPro && (
+            <div className="usage-card">
+              <div className="usage-head">
+                <span className="usage-label">✦ Plan Pro activo</span>
+                <span className="usage-count">Ilimitado</span>
+              </div>
+              {subInfo?.current_period_end && (
+                <p className="usage-reset">Vence el {fmtDate(subInfo.current_period_end)}</p>
+              )}
+              {daysLeft !== null && daysLeft <= 7 && (
+                <div className="renewal-warning">
+                  ⚠ Vence en {daysLeft} día{daysLeft !== 1 ? 's' : ''}.
+                  <button className="btn btn-primary" onClick={() => navigate('/planes')} style={{ marginTop: '8px', fontSize: '12px' }}>
+                    Renovar ahora
+                  </button>
+                </div>
+              )}
               <button
-                key={item.id}
-                className="hist-item"
-                onClick={() => handleViewResult(item.id)}
-                disabled={viewingId === item.id}
+                className="btn btn-ghost"
+                onClick={handleCancel}
+                disabled={cancelling}
+                style={{ marginTop: '12px', fontSize: '12px', color: 'var(--danger)', borderColor: 'var(--danger)' }}
               >
-                <div className="hist-main">
-                  <span className="hist-name" title={item.filename}>{item.filename}</span>
-                  <span className="hist-meta">{item.filetype ?? '—'} · {fmtDateShort(item.created_at)}</span>
-                </div>
-                <div className="hist-right">
-                  {viewingId === item.id
-                    ? <div className="spinner" style={{ width: '16px', height: '16px', flexShrink: 0 }} />
-                    : (
-                      <span
-                        className="hist-score"
-                        style={{
-                          color:      scoreColor(item.score),
-                          background: scoreBg(item.score),
-                        }}
-                      >
-                        {item.score}
-                      </span>
-                    )
-                  }
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--muted)', flexShrink: 0 }}>
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </div>
+                {cancelling ? 'Cancelando…' : 'Cancelar suscripción'}
               </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* ── Historial de pagos (solo Pro o si hay pagos) ── */}
-      {(isPro || (payments !== null && payments.length > 0)) && (
-        <div className="usage-card">
-          <div className="usage-head" style={{ marginBottom: '14px' }}>
-            <span className="usage-label">Historial de pagos</span>
-          </div>
-
-          {payments === null && (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
-              <div className="spinner" style={{ width: '20px', height: '20px' }} />
             </div>
           )}
 
-          {payments !== null && payments.length === 0 && (
-            <p style={{ fontSize: '13px', color: 'var(--muted)', textAlign: 'center', padding: '12px 0' }}>
-              Sin pagos registrados.
-            </p>
-          )}
-
-          {payments !== null && payments.length > 0 && (
-            <div className="pay-list">
-              {payments.map(p => (
-                <div key={p.id} className="pay-item">
-                  <div className="pay-main">
-                    <span className="pay-desc">{p.description || 'DocVerify Plan Pro'}</span>
-                    <span className="pay-date">{fmtDateShort(p.created_at)}</span>
-                  </div>
-                  <div className="pay-right">
-                    <span className="pay-amount">{fmtAmount(p.amount, p.currency)}</span>
-                    <span
-                      className="pay-status"
-                      style={{
-                        color:      p.status === 'paid' ? 'var(--success)' : p.status === 'failed' ? 'var(--danger)' : 'var(--warning)',
-                        background: p.status === 'paid' ? 'var(--success-bg)' : p.status === 'failed' ? 'var(--danger-bg)' : 'var(--warning-bg)',
-                      }}
-                    >
-                      {p.status === 'paid' ? 'Pagado' : p.status === 'failed' ? 'Fallido' : 'Pendiente'}
-                    </span>
-                  </div>
-                </div>
-              ))}
+          {/* Plan expirado */}
+          {isExpired && (
+            <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
+              <p style={{ fontSize: '13px', color: 'var(--danger)', marginBottom: '10px' }}>
+                Tu Plan Pro venció. Renuévalo para seguir con análisis ilimitados.
+              </p>
+              <button className="btn btn-primary" onClick={() => navigate('/planes')} style={{ fontSize: '13px' }}>
+                Renovar Plan Pro →
+              </button>
             </div>
           )}
+
+          {/* Suscripción cancelada */}
+          {subInfo?.status === 'cancelled' && (
+            <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
+              <p style={{ fontSize: '13px', color: 'var(--danger)' }}>
+                Suscripción cancelada.
+                {subInfo.current_period_end
+                  ? ` Mantienes acceso Pro hasta el ${fmtDate(subInfo.current_period_end)}.`
+                  : ''}
+              </p>
+              <button className="btn btn-primary" onClick={() => navigate('/planes')} style={{ marginTop: '10px', fontSize: '13px' }}>
+                Renovar suscripción
+              </button>
+            </div>
+          )}
+
+          {/* Uso mensual — solo Free */}
+          {!isPro && (
+            <div className="usage-card">
+              <div className="usage-head">
+                <span className="usage-label">Análisis este mes</span>
+                <span className="usage-count">{usage !== null ? usage : '—'} / {MONTHLY_LIMIT}</span>
+              </div>
+              <div className="prog-track" style={{ marginTop: '10px' }}>
+                <div
+                  className="prog-fill"
+                  style={{ width: `${pct}%`, background: barColor, transition: 'width 0.6s ease' }}
+                />
+              </div>
+              {atLimit
+                ? <p className="usage-warn">Límite alcanzado. Se reinicia el {resetDate}.</p>
+                : pct >= 75
+                  ? <p className="usage-warn" style={{ color: 'var(--warning)' }}>
+                      {MONTHLY_LIMIT - usage} análisis restantes · Reinicia el {resetDate}.
+                    </p>
+                  : <p className="usage-reset">Se reinicia el {resetDate}</p>
+              }
+              <button className="btn btn-primary" onClick={() => navigate('/planes')} style={{ marginTop: '12px', fontSize: '13px' }}>
+                Ver Plan Pro →
+              </button>
+            </div>
+          )}
+
+          <button className="btn btn-ghost" onClick={logout} style={{ justifyContent: 'center' }}>
+            Cerrar sesión
+          </button>
         </div>
-      )}
 
-      <button className="btn btn-ghost" onClick={logout}>
-        Cerrar sesión
-      </button>
+        {/* Columna derecha: historial documentos + pagos */}
+        <div className="profile-col">
+
+          {/* Historial de análisis */}
+          <div className="usage-card">
+            <div className="usage-head" style={{ marginBottom: '14px' }}>
+              <span className="usage-label">Historial de análisis</span>
+              {history !== null && (
+                <span className="usage-count">
+                  {history.length} {history.length === 1 ? 'doc.' : 'docs.'}
+                </span>
+              )}
+            </div>
+
+            {history === null && (
+              <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+                <div className="spinner" style={{ width: '20px', height: '20px' }} />
+              </div>
+            )}
+
+            {history !== null && history.length === 0 && (
+              <p style={{ fontSize: '13px', color: 'var(--muted)', textAlign: 'center', padding: '12px 0' }}>
+                Aún no has analizado ningún documento.
+              </p>
+            )}
+
+            {history !== null && history.length > 0 && (
+              <div className="hist-list">
+                {history.map(item => (
+                  <button
+                    key={item.id}
+                    className="hist-item"
+                    onClick={() => handleViewResult(item.id)}
+                    disabled={viewingId === item.id}
+                  >
+                    <div className="hist-main">
+                      <span className="hist-name" title={item.filename}>{item.filename}</span>
+                      <span className="hist-meta">
+                        {item.filetype ?? '—'} · {fmtDateShort(item.created_at)}
+                      </span>
+                    </div>
+                    <div className="hist-right">
+                      {viewingId === item.id
+                        ? <div className="spinner" style={{ width: '16px', height: '16px', flexShrink: 0 }} />
+                        : (
+                          <span
+                            className="hist-score"
+                            style={{ color: scoreColor(item.score), background: scoreBg(item.score) }}
+                          >
+                            {item.score}
+                          </span>
+                        )
+                      }
+                      <ChevronRight />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Historial de pagos */}
+          {showPayments && (
+            <div className="usage-card">
+              <div className="usage-head" style={{ marginBottom: '14px' }}>
+                <span className="usage-label">Historial de pagos</span>
+              </div>
+
+              {payments === null && (
+                <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+                  <div className="spinner" style={{ width: '20px', height: '20px' }} />
+                </div>
+              )}
+
+              {payments !== null && payments.length === 0 && (
+                <p style={{ fontSize: '13px', color: 'var(--muted)', textAlign: 'center', padding: '12px 0' }}>
+                  Sin pagos registrados.
+                </p>
+              )}
+
+              {payments !== null && payments.length > 0 && (
+                <div className="pay-list">
+                  {payments.map(p => (
+                    <div key={p.id} className="pay-item">
+                      <div className="pay-main">
+                        <span className="pay-desc">{p.description || 'DocVerify Plan Pro'}</span>
+                        <span className="pay-date">{fmtDateShort(p.created_at)}</span>
+                      </div>
+                      <div className="pay-right">
+                        <span className="pay-amount">{fmtAmount(p.amount, p.currency)}</span>
+                        <span
+                          className="pay-status"
+                          style={{
+                            color:      p.status === 'paid' ? 'var(--success)' : p.status === 'failed' ? 'var(--danger)' : 'var(--warning)',
+                            background: p.status === 'paid' ? 'var(--success-bg)' : p.status === 'failed' ? 'var(--danger-bg)' : 'var(--warning-bg)',
+                          }}
+                        >
+                          {p.status === 'paid' ? 'Pagado' : p.status === 'failed' ? 'Fallido' : 'Pendiente'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+        </div>
+      </div>
     </div>
   );
 }
