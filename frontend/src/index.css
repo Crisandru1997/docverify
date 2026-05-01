@@ -305,6 +305,15 @@ body {
 
 .fade-up { animation: fadeUp 0.35s ease both; }
 
+/* ── AI analysis section ─────────────────────────── */
+.ai-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; padding: 4px 12px;
+  border-radius: 20px; letter-spacing: 0.02em;
+}
+.ai-badge-red    { background: var(--danger-bg);  color: var(--danger);  border: 1px solid oklch(62% 0.20 25 / 0.30); }
+.ai-badge-yellow { background: var(--warning-bg); color: var(--warning); border: 1px solid oklch(72% 0.16 70 / 0.30); }
+
 /* ── Score context ───────────────────────────────── */
 .score-context {
   margin-top: 8px; font-size: 11px; color: var(--fg-2);
