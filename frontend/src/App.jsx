@@ -1,10 +1,14 @@
 import { useState, useCallback } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import Nav from './components/Nav';
+import LoginScreen from './components/LoginScreen';
+import ProfileScreen from './components/ProfileScreen';
 import UploadScreen from './components/UploadScreen';
 import AnalyzingScreen from './components/AnalyzingScreen';
 import ResultsScreen from './components/ResultsScreen';
 
-export default function App() {
+function AppInner() {
+  const { user, session } = useAuth();
   const [screen, setScreen] = useState('upload');
   const [file,   setFile]   = useState(null);
   const [result, setResult] = useState(null);
@@ -33,10 +37,35 @@ export default function App() {
     setScreen('upload');
   }, []);
 
+  // Supabase todavía hidratando la sesión — evita flash del login
+  if (session === undefined) {
+    return (
+      <div className="shell">
+        <main className="main" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="spinner" />
+        </main>
+      </div>
+    );
+  }
+
+  // Sin sesión — mostrar login sin Nav ni footer
+  if (!user) {
+    return (
+      <div className="shell">
+        <main className="main">
+          <LoginScreen />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="shell">
-      <Nav onHome={handleReset} />
+      <Nav onHome={handleReset} onProfile={() => setScreen('profile')} />
       <main className="main">
+        {screen === 'profile' && (
+          <ProfileScreen onBack={handleReset} />
+        )}
         {screen === 'upload' && (
           <UploadScreen onStart={handleStart} />
         )}
@@ -49,7 +78,7 @@ export default function App() {
         {screen === 'error' && (
           <div className="error-wrap fade-up">
             <h2>Error en el análisis</h2>
-            <p>{error || 'No se pudo completar el análisis del documento. Verifica que el backend esté en ejecución.'}</p>
+            <p>{error || 'No se pudo completar el análisis del documento.'}</p>
             <button className="btn btn-ghost" onClick={handleReset}>← Volver al inicio</button>
           </div>
         )}
@@ -65,5 +94,13 @@ export default function App() {
         </span>
       </footer>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppInner />
+    </AuthProvider>
   );
 }

@@ -3,7 +3,9 @@ import re
 import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 
+import jwt as pyjwt
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -55,8 +57,48 @@ _EXT_MAGIC: dict[str, list[bytes]] = {
 
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
+SUPABASE_JWT_SECRET = os.environ.get("SUPABASE_JWT_SECRET", "")
+MONTHLY_LIMIT = 10
+
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _require_auth():
+    """Valida el JWT Bearer. Retorna (user_id, None) o (None, response_tuple)."""
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not token:
+        return None, (jsonify({"error": "auth_required"}), 401)
+    try:
+        payload = pyjwt.decode(
+            token,
+            SUPABASE_JWT_SECRET,
+            algorithms=["HS256"],
+            audience="authenticated",
+        )
+        return payload["sub"], None
+    except pyjwt.ExpiredSignatureError:
+        return None, (jsonify({"error": "token_expired"}), 401)
+    except pyjwt.InvalidTokenError:
+        return None, (jsonify({"error": "invalid_token"}), 401)
+
+
+def _check_monthly_limit(user_id: str):
+    """Retorna (allowed: bool, reset_date_iso: str)."""
+    start = date.today().replace(day=1).isoformat()
+    today = date.today()
+    if today.month == 12:
+        reset = date(today.year + 1, 1, 1)
+    else:
+        reset = date(today.year, today.month + 1, 1)
+    resp = (
+        supabase_client.table("analyses")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .gte("created_at", start)
+        .execute()
+    )
+    return (resp.count or 0) < MONTHLY_LIMIT, reset.isoformat()
+
 
 def _valid_magic(stream, ext: str) -> bool:
     """Check that the first bytes match the declared file extension."""
@@ -103,6 +145,14 @@ def set_security_headers(response):
 @app.route("/upload", methods=["POST"])
 @limiter.limit("10 per minute; 60 per hour")
 def upload():
+    user_id, err = _require_auth()
+    if err:
+        return err
+
+    allowed, reset_date = _check_monthly_limit(user_id)
+    if not allowed:
+        return jsonify({"error": "limit_reached", "reset_date": reset_date}), 429
+
     if "file" not in request.files:
         return jsonify({"error": "No se recibió ningún archivo"}), 400
 
@@ -138,7 +188,7 @@ def upload():
         veryfi = fut_veryfi.result()
         result = _merge_veryfi(result, veryfi)
 
-        supabase_client.table("analyses").insert({"id": file_id, **result}).execute()
+        supabase_client.table("analyses").insert({"id": file_id, "user_id": user_id, **result}).execute()
     except Exception:
         app.logger.exception("Analysis failed for file_id=%s", file_id)
         os.unlink(tmp_path)

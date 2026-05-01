@@ -305,6 +305,78 @@ body {
 
 .fade-up { animation: fadeUp 0.35s ease both; }
 
+/* ── Nav user ────────────────────────────────────── */
+.nav-user-btn { display: flex; align-items: center; gap: 8px; }
+.nav-user-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-avatar {
+  width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  border: 1px solid var(--border-2);
+}
+.nav-avatar-init {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent-bg); border: 1px solid var(--accent-bdr);
+  color: var(--accent); font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* ── Login ───────────────────────────────────────── */
+.login-wrap {
+  max-width: 400px; margin: 60px auto 0;
+  display: flex; flex-direction: column; align-items: center; gap: 28px;
+}
+.login-logo { display: flex; align-items: center; gap: 10px; }
+.login-logo .logo-text { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg); }
+.login-logo .logo-text em { color: var(--accent); font-style: normal; }
+.login-card {
+  width: 100%;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+  padding: 32px 28px; display: flex; flex-direction: column; align-items: center; gap: 16px;
+  text-align: center;
+}
+.login-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.login-sub   { font-size: 14px; color: var(--muted); line-height: 1.6; max-width: 280px; }
+.btn-google {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 20px; font-size: 14px; font-weight: 500; font-family: var(--font);
+  background: var(--surface-2); border: 1px solid var(--border-2);
+  border-radius: var(--r); color: var(--fg); cursor: pointer;
+  transition: background 0.15s, border-color 0.15s; width: 100%; justify-content: center;
+}
+.btn-google:hover { background: var(--surface-3); border-color: var(--accent-bdr); }
+.login-note { font-size: 12px; color: var(--muted); }
+
+/* ── Profile ─────────────────────────────────────── */
+.profile-wrap {
+  max-width: 480px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.profile-card {
+  display: flex; align-items: center; gap: 20px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-lg); padding: 22px 24px;
+}
+.profile-avatar {
+  width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+}
+.profile-avatar-init {
+  width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent-bg); border: 1px solid var(--accent-bdr);
+  color: var(--accent); font-size: 26px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.profile-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.profile-name  { font-size: 17px; font-weight: 600; }
+.profile-email { font-size: 13px; color: var(--muted); }
+.usage-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-lg); padding: 20px 24px;
+}
+.usage-head  { display: flex; justify-content: space-between; align-items: center; }
+.usage-label { font-size: 14px; font-weight: 500; }
+.usage-count { font-family: var(--mono); font-size: 14px; color: var(--fg-2); }
+.usage-warn  { font-size: 12px; color: var(--danger);  margin-top: 8px; }
+.usage-reset { font-size: 12px; color: var(--muted);   margin-top: 8px; }
+
 /* ── AI analysis section ─────────────────────────── */
 .ai-badge {
   display: inline-flex; align-items: center; gap: 6px;

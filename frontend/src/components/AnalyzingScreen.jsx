@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { IcoCheck, IcoSpinning, IcoPending } from './Icons';
+import { supabase } from '../supabase';
 
 const STEPS = [
   { id: 'extract', label: 'Extrayendo metadatos del documento'     },
@@ -166,13 +167,32 @@ export default function AnalyzingScreen({ file, onDone, onError }) {
         return;
       }
       try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
+
         const body = new FormData();
         body.append('file', file.fileObj);
-        const uploadRes = await fetch(`${API_BASE}/upload`, { method: 'POST', body });
+        const uploadRes = await fetch(`${API_BASE}/upload`, {
+          method: 'POST',
+          body,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
         if (!uploadRes.ok) {
           const err = await uploadRes.json().catch(() => ({}));
+          if (uploadRes.status === 429 && err.error === 'limit_reached') {
+            const resetFormatted = err.reset_date
+              ? new Date(err.reset_date).toLocaleDateString('es-CL', {
+                  day: 'numeric', month: 'long', year: 'numeric',
+                })
+              : 'el próximo mes';
+            throw new Error(
+              `Has alcanzado el límite de 10 análisis mensuales. Tu cuota se reinicia el ${resetFormatted}.`
+            );
+          }
           throw new Error(err.error || `Error del servidor (${uploadRes.status})`);
         }
+
         const { id } = await uploadRes.json();
         const resultRes = await fetch(`${API_BASE}/result/${id}`);
         if (!resultRes.ok) throw new Error('No se pudo obtener el resultado del análisis.');
