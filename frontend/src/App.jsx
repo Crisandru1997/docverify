@@ -19,6 +19,20 @@ function AppInner() {
   const [error,   setError]   = useState(null);
   const [subInfo, setSubInfo] = useState(null); // {plan, status, current_period_end}
 
+  // Cargar estado de suscripción cuando el usuario ya está autenticado
+  useEffect(() => {
+    if (!user || !session) return;
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (!s) return;
+      fetch(`${API_BASE}/subscription/status`, {
+        headers: { Authorization: `Bearer ${s.access_token}` },
+      })
+        .then(r => r.json())
+        .then(d => setSubInfo(d))
+        .catch(() => {});
+    });
+  }, [user]);
+
   // Detectar retorno desde Flow (registro de tarjeta completado)
   useEffect(() => {
     const params  = new URLSearchParams(window.location.search);

@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from dotenv import load_dotenv
 load_dotenv()
 
-from flask import Flask, jsonify, request, send_file
+from flask import Flask, jsonify, redirect, request, send_file
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -403,7 +403,7 @@ def subscription_start():
             amount           = PRO_PLAN_PRICE,
             email            = user.email,
             url_confirmation = f"{BACKEND_URL}/flow/webhook",
-            url_return       = FRONTEND_URL,
+            url_return       = f"{BACKEND_URL}/subscription/return",
         )
         # Guardar order_id para vincularlo al usuario cuando llegue el webhook
         supabase_client.table("subscriptions").upsert(
@@ -515,6 +515,13 @@ def subscription_status():
         return jsonify({"plan": "free", "status": "inactive", "current_period_end": None})
     except Exception:
         return jsonify({"plan": "free", "status": "inactive", "current_period_end": None})
+
+
+@app.route("/subscription/return", methods=["GET", "POST"])
+def subscription_return():
+    """Flow redirige aquí (POST) tras el pago. Convertimos a GET hacia el frontend."""
+    token = request.values.get("token", "")
+    return redirect(f"{FRONTEND_URL}?token={token}", code=302)
 
 
 @app.route("/flow/webhook", methods=["POST"])
