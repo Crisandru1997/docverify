@@ -117,7 +117,7 @@ def _check_anon_limit(ip: str):
             .maybe_single()
             .execute()
         )
-        current = resp.data["count"] if resp.data else 0
+        current = resp.data["count"] if (resp and resp.data) else 0
         return current < ANON_LIMIT, None
     except Exception:
         return True, None
@@ -350,7 +350,7 @@ def _get_or_create_flow_customer(user_id: str, email: str, name: str) -> dict:
         .maybe_single()
         .execute()
     )
-    if row.data and row.data.get("flow_customer_id"):
+    if row and row.data and row.data.get("flow_customer_id"):
         return {"customerId": row.data["flow_customer_id"]}
 
     customer = flow.create_customer(name=name, email=email, external_id=user_id)
@@ -370,7 +370,7 @@ def _is_pro(user_id: str) -> bool:
             .maybe_single()
             .execute()
         )
-        return bool(row.data and row.data.get("plan") == "pro" and row.data.get("status") == "active")
+        return bool(row and row.data and row.data.get("plan") == "pro" and row.data.get("status") == "active")
     except Exception:
         return False
 
