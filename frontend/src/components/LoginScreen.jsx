@@ -35,7 +35,7 @@ export default function LoginScreen() {
           <GoogleIcon />
           Continuar con Google
         </button>
-        <p className="login-note">Plan gratuito · 10 análisis por mes</p>
+        <p className="login-note">Plan gratuito · 20 análisis por mes</p>
       </div>
     </div>
   );

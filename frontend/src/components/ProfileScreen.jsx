@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabase';
 import { IcoBack } from './Icons';
 
-const MONTHLY_LIMIT = 10;
+const MONTHLY_LIMIT = 20;
 
 function startOfMonth() {
   const d = new Date();

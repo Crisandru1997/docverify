@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { IcoCheck, IcoSpinning, IcoPending } from './Icons';
 import { supabase } from '../supabase';
+import { useAuth } from '../context/AuthContext';
 
 const STEPS = [
   { id: 'extract', label: 'Extrayendo metadatos del documento'     },
@@ -134,6 +135,7 @@ const DEMO_MAP = {
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 
 export default function AnalyzingScreen({ file, onDone, onError }) {
+  const { user } = useAuth();
   const [step, setStep] = useState(-1);
   const [pct,  setPct]  = useState(0);
   const [animDone, setAnimDone] = useState(false);
@@ -180,6 +182,7 @@ export default function AnalyzingScreen({ file, onDone, onError }) {
 
         if (!uploadRes.ok) {
           const err = await uploadRes.json().catch(() => ({}));
+
           if (uploadRes.status === 429 && err.error === 'limit_reached') {
             const resetFormatted = err.reset_date
               ? new Date(err.reset_date).toLocaleDateString('es-CL', {
@@ -187,13 +190,25 @@ export default function AnalyzingScreen({ file, onDone, onError }) {
                 })
               : 'el próximo mes';
             throw new Error(
-              `Has alcanzado el límite de 10 análisis mensuales. Tu cuota se reinicia el ${resetFormatted}.`
+              `Has alcanzado el límite de 20 análisis mensuales. Tu cuota se reinicia el ${resetFormatted}.`
             );
           }
+
+          if (uploadRes.status === 429 && err.error === 'anon_limit_reached') {
+            throw new Error('ANON_LIMIT:');
+          }
+
           throw new Error(err.error || `Error del servidor (${uploadRes.status})`);
         }
 
         const { id } = await uploadRes.json();
+
+        // Registrar análisis anónimo en localStorage
+        if (!user) {
+          const prev = parseInt(localStorage.getItem('dv_anon_count') || '0', 10);
+          localStorage.setItem('dv_anon_count', String(prev + 1));
+        }
+
         const resultRes = await fetch(`${API_BASE}/result/${id}`);
         if (!resultRes.ok) throw new Error('No se pudo obtener el resultado del análisis.');
         setApiResult(await resultRes.json());

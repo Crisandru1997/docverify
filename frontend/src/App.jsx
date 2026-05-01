@@ -1,11 +1,11 @@
 import { useState, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Nav from './components/Nav';
-import LoginScreen from './components/LoginScreen';
-import ProfileScreen from './components/ProfileScreen';
 import UploadScreen from './components/UploadScreen';
 import AnalyzingScreen from './components/AnalyzingScreen';
 import ResultsScreen from './components/ResultsScreen';
+import ProfileScreen from './components/ProfileScreen';
+import AnonLimitScreen from './components/AnonLimitScreen';
 
 function AppInner() {
   const { user, session } = useAuth();
@@ -26,8 +26,16 @@ function AppInner() {
   }, []);
 
   const handleError = useCallback((msg) => {
-    setError(msg);
-    setScreen('error');
+    if (typeof msg === 'string' && msg.startsWith('ANON_LIMIT:')) {
+      setScreen('anon_limit');
+    } else {
+      setError(msg);
+      setScreen('error');
+    }
+  }, []);
+
+  const handleAnonLimit = useCallback(() => {
+    setScreen('anon_limit');
   }, []);
 
   const handleReset = useCallback(() => {
@@ -37,7 +45,7 @@ function AppInner() {
     setScreen('upload');
   }, []);
 
-  // Supabase todavía hidratando la sesión — evita flash del login
+  // Supabase todavía hidratando la sesión — evita flash
   if (session === undefined) {
     return (
       <div className="shell">
@@ -48,32 +56,24 @@ function AppInner() {
     );
   }
 
-  // Sin sesión — mostrar login sin Nav ni footer
-  if (!user) {
-    return (
-      <div className="shell">
-        <main className="main">
-          <LoginScreen />
-        </main>
-      </div>
-    );
-  }
-
   return (
     <div className="shell">
-      <Nav onHome={handleReset} onProfile={() => setScreen('profile')} />
+      <Nav onHome={handleReset} onProfile={user ? () => setScreen('profile') : undefined} />
       <main className="main">
-        {screen === 'profile' && (
+        {screen === 'profile' && user && (
           <ProfileScreen onBack={handleReset} />
         )}
         {screen === 'upload' && (
-          <UploadScreen onStart={handleStart} />
+          <UploadScreen onStart={handleStart} onAnonLimit={handleAnonLimit} />
         )}
         {screen === 'analyzing' && (
           <AnalyzingScreen file={file} onDone={handleDone} onError={handleError} />
         )}
         {screen === 'results' && (
           <ResultsScreen file={file} result={result} onReset={handleReset} />
+        )}
+        {screen === 'anon_limit' && (
+          <AnonLimitScreen onBack={handleReset} />
         )}
         {screen === 'error' && (
           <div className="error-wrap fade-up">

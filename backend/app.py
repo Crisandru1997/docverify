@@ -56,7 +56,8 @@ _EXT_MAGIC: dict[str, list[bytes]] = {
 
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
-MONTHLY_LIMIT = 10
+MONTHLY_LIMIT = 20
+ANON_LIMIT    = 3
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -89,6 +90,34 @@ def _check_monthly_limit(user_id: str):
         .execute()
     )
     return (resp.count or 0) < MONTHLY_LIMIT, reset.isoformat()
+
+
+def _get_client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return forwarded.split(",")[0].strip() if forwarded else (request.remote_addr or "unknown")
+
+
+def _check_anon_limit(ip: str):
+    """Retorna (allowed: bool, None). Fail-open si la BD no responde."""
+    try:
+        resp = (
+            supabase_client.table("anon_usage")
+            .select("count")
+            .eq("ip", ip)
+            .maybe_single()
+            .execute()
+        )
+        current = resp.data["count"] if resp.data else 0
+        return current < ANON_LIMIT, None
+    except Exception:
+        return True, None
+
+
+def _increment_anon_usage(ip: str) -> None:
+    try:
+        supabase_client.rpc("increment_anon_usage", {"p_ip": ip}).execute()
+    except Exception:
+        app.logger.exception("anon usage increment failed for ip=%s", ip)
 
 
 def _valid_magic(stream, ext: str) -> bool:
@@ -136,13 +165,23 @@ def set_security_headers(response):
 @app.route("/upload", methods=["POST"])
 @limiter.limit("10 per minute; 60 per hour")
 def upload():
-    user_id, err = _require_auth()
-    if err:
-        return err
+    raw_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    is_anon = not bool(raw_token)
+    user_id = None
+    ip = None
 
-    allowed, reset_date = _check_monthly_limit(user_id)
-    if not allowed:
-        return jsonify({"error": "limit_reached", "reset_date": reset_date}), 429
+    if not is_anon:
+        user_id, err = _require_auth()
+        if err:
+            return err
+        allowed, reset_date = _check_monthly_limit(user_id)
+        if not allowed:
+            return jsonify({"error": "limit_reached", "reset_date": reset_date}), 429
+    else:
+        ip = _get_client_ip()
+        allowed, _ = _check_anon_limit(ip)
+        if not allowed:
+            return jsonify({"error": "anon_limit_reached"}), 429
 
     if "file" not in request.files:
         return jsonify({"error": "No se recibió ningún archivo"}), 400
@@ -186,6 +225,10 @@ def upload():
         return jsonify({"error": "Error interno durante el análisis. Intenta nuevamente."}), 500
 
     os.unlink(tmp_path)
+
+    if is_anon:
+        _increment_anon_usage(ip)
+
     return jsonify({"id": file_id})
 
 
