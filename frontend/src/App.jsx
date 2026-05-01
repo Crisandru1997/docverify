@@ -85,6 +85,22 @@ function AppInner() {
     setFile(null); setResult(null); setError(null); setScreen('upload');
   }, []);
 
+  const handleViewResult = useCallback(async (id) => {
+    try {
+      const { data: { session: s } } = await supabase.auth.getSession();
+      const headers = s ? { Authorization: `Bearer ${s.access_token}` } : {};
+      const r = await fetch(`${API_BASE}/result/${id}`, { headers });
+      const data = await r.json();
+      if (data && data.score !== undefined) {
+        setResult(data);
+        setFile({ name: data.filename });
+        setScreen('results');
+      }
+    } catch {
+      // silently fail
+    }
+  }, []);
+
   if (session === undefined) {
     return (
       <div className="shell">
@@ -110,7 +126,7 @@ function AppInner() {
           </div>
         )}
         {screen === 'profile' && user && (
-          <ProfileScreen onBack={handleReset} onPlans={() => setScreen('plans')} subInfo={subInfo} />
+          <ProfileScreen onBack={handleReset} onPlans={() => setScreen('plans')} subInfo={subInfo} onViewResult={handleViewResult} />
         )}
         {screen === 'plans' && (
           <PlansScreen

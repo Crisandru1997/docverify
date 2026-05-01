@@ -472,6 +472,17 @@ def subscription_confirm():
             },
             on_conflict="user_id",
         ).execute()
+        try:
+            supabase_client.table("payments").insert({
+                "user_id":     user_id,
+                "amount":      PRO_PLAN_PRICE,
+                "currency":    "CLP",
+                "status":      "paid",
+                "description": "DocVerify Plan Pro — 1 mes",
+                "flow_order":  payment.get("commerceOrder", ""),
+            }).execute()
+        except Exception:
+            pass
         return jsonify({"plan": "pro"})
     except Exception:
         app.logger.exception("subscription_confirm failed")
@@ -566,6 +577,26 @@ def flow_webhook():
                         "updated_at":         date.today().isoformat(),
                     }
                 ).eq("flow_subscription_id", order_id).execute()
+                # Buscar user_id por order_id para registrar el pago
+                try:
+                    sub_row = (
+                        supabase_client.table("subscriptions")
+                        .select("user_id")
+                        .eq("flow_subscription_id", order_id)
+                        .maybe_single()
+                        .execute()
+                    )
+                    if sub_row and sub_row.data:
+                        supabase_client.table("payments").insert({
+                            "user_id":     sub_row.data["user_id"],
+                            "amount":      PRO_PLAN_PRICE,
+                            "currency":    "CLP",
+                            "status":      "paid",
+                            "description": "DocVerify Plan Pro — 1 mes",
+                            "flow_order":  order_id,
+                        }).execute()
+                except Exception:
+                    pass
     except Exception:
         app.logger.exception("flow webhook error")
     return "", 200

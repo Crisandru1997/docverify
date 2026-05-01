@@ -22,15 +22,39 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp }) {
+function fmtDateShort(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function fmtAmount(amount, currency = 'CLP') {
+  return new Intl.NumberFormat('es-CL', { style: 'currency', currency, minimumFractionDigits: 0 }).format(amount);
+}
+
+function scoreColor(score) {
+  if (score >= 80) return 'var(--success)';
+  if (score >= 60) return 'var(--warning)';
+  return 'var(--danger)';
+}
+
+function scoreBg(score) {
+  if (score >= 80) return 'var(--success-bg)';
+  if (score >= 60) return 'var(--warning-bg)';
+  return 'var(--danger-bg)';
+}
+
+export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp, onViewResult }) {
   const { user, logout } = useAuth();
-  const [usage,   setUsage]   = useState(null);
-  const [subInfo, setSubInfo] = useState(subInfoProp ?? null);
+  const [usage,      setUsage]      = useState(null);
+  const [subInfo,    setSubInfo]    = useState(subInfoProp ?? null);
   const [cancelling, setCancelling] = useState(false);
+  const [history,    setHistory]    = useState(null);
+  const [payments,   setPayments]   = useState(null);
+  const [viewingId,  setViewingId]  = useState(null);
 
   useEffect(() => {
     if (!user) return;
-    // Cargar uso mensual
+
     supabase
       .from('analyses')
       .select('*', { count: 'exact', head: true })
@@ -38,7 +62,22 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
       .gte('created_at', startOfMonth())
       .then(({ count }) => setUsage(count ?? 0));
 
-    // Cargar estado de suscripción desde backend
+    supabase
+      .from('analyses')
+      .select('id, filename, filetype, score, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(15)
+      .then(({ data }) => setHistory(data ?? []));
+
+    supabase
+      .from('payments')
+      .select('id, amount, currency, status, description, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(20)
+      .then(({ data }) => setPayments(data ?? []));
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) return;
       fetch(`${API_BASE}/subscription/status`, {
@@ -66,18 +105,30 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
     setCancelling(false);
   };
 
+  const handleViewResult = async (id) => {
+    if (!onViewResult) return;
+    setViewingId(id);
+    await onViewResult(id);
+    setViewingId(null);
+  };
+
   if (!user) return null;
 
-  const meta    = user.user_metadata ?? {};
-  const name    = meta.full_name || meta.name || user.email;
-  const avatar  = meta.avatar_url || meta.picture;
-  const isPro   = subInfo?.plan === 'pro' && subInfo?.status === 'active';
+  const meta      = user.user_metadata ?? {};
+  const name      = meta.full_name || meta.name || user.email;
+  const avatar    = meta.avatar_url || meta.picture;
+  const isPro     = subInfo?.plan === 'pro' && subInfo?.status === 'active';
   const isExpired = subInfo?.status === 'expired';
-  const pct     = usage !== null ? Math.min(100, Math.round((usage / MONTHLY_LIMIT) * 100)) : 0;
-  const atLimit = !isPro && usage >= MONTHLY_LIMIT;
+  const pct       = usage !== null ? Math.min(100, Math.round((usage / MONTHLY_LIMIT) * 100)) : 0;
+  const atLimit   = !isPro && usage >= MONTHLY_LIMIT;
   const resetDate = nextResetDate();
 
-  // Días restantes del plan Pro
+  const barColor = atLimit
+    ? 'var(--danger)'
+    : pct >= 75
+      ? 'var(--warning)'
+      : undefined;
+
   const daysLeft = (() => {
     if (!isPro || !subInfo?.current_period_end) return null;
     const diff = new Date(subInfo.current_period_end) - new Date();
@@ -90,6 +141,7 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
         <IcoBack /> Volver
       </button>
 
+      {/* ── Tarjeta de usuario ── */}
       <div className="profile-card">
         {avatar
           ? <img src={avatar} alt={name} className="profile-avatar" />
@@ -105,7 +157,7 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
         </div>
       </div>
 
-      {/* Suscripción Pro activa */}
+      {/* ── Plan Pro activo ── */}
       {isPro && (
         <div className="usage-card">
           <div className="usage-head">
@@ -134,7 +186,7 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
         </div>
       )}
 
-      {/* Plan expirado */}
+      {/* ── Plan expirado ── */}
       {isExpired && (
         <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
           <p style={{ fontSize: '13px', color: 'var(--danger)', marginBottom: '10px' }}>
@@ -146,7 +198,7 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
         </div>
       )}
 
-      {/* Suscripción cancelada */}
+      {/* ── Suscripción cancelada ── */}
       {subInfo?.status === 'cancelled' && (
         <div className="usage-card" style={{ borderColor: 'oklch(62% 0.20 25 / 0.30)' }}>
           <p style={{ fontSize: '13px', color: 'var(--danger)' }}>
@@ -161,7 +213,7 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
         </div>
       )}
 
-      {/* Uso mensual (solo para free) */}
+      {/* ── Uso mensual (solo free) ── */}
       {!isPro && (
         <div className="usage-card">
           <div className="usage-head">
@@ -173,18 +225,127 @@ export default function ProfileScreen({ onBack, onPlans, subInfo: subInfoProp })
               className="prog-fill"
               style={{
                 width: `${pct}%`,
-                background: atLimit ? 'var(--danger)' : undefined,
+                background: barColor,
                 transition: 'width 0.6s ease',
               }}
             />
           </div>
           {atLimit
             ? <p className="usage-warn">Límite alcanzado. Se reinicia el {resetDate}.</p>
-            : <p className="usage-reset">Se reinicia el {resetDate}</p>
+            : pct >= 75
+              ? <p className="usage-warn" style={{ color: 'var(--warning)' }}>
+                  {MONTHLY_LIMIT - usage} análisis restantes. Se reinicia el {resetDate}.
+                </p>
+              : <p className="usage-reset">Se reinicia el {resetDate}</p>
           }
           <button className="btn btn-primary" onClick={onPlans} style={{ marginTop: '12px', fontSize: '13px' }}>
             Ver Plan Pro →
           </button>
+        </div>
+      )}
+
+      {/* ── Historial de documentos ── */}
+      <div className="usage-card">
+        <div className="usage-head" style={{ marginBottom: '14px' }}>
+          <span className="usage-label">Historial de análisis</span>
+          {history !== null && (
+            <span className="usage-count">{history.length} {history.length === 1 ? 'documento' : 'documentos'}</span>
+          )}
+        </div>
+
+        {history === null && (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+            <div className="spinner" style={{ width: '20px', height: '20px' }} />
+          </div>
+        )}
+
+        {history !== null && history.length === 0 && (
+          <p style={{ fontSize: '13px', color: 'var(--muted)', textAlign: 'center', padding: '12px 0' }}>
+            Aún no has analizado ningún documento.
+          </p>
+        )}
+
+        {history !== null && history.length > 0 && (
+          <div className="hist-list">
+            {history.map(item => (
+              <button
+                key={item.id}
+                className="hist-item"
+                onClick={() => handleViewResult(item.id)}
+                disabled={viewingId === item.id}
+              >
+                <div className="hist-main">
+                  <span className="hist-name" title={item.filename}>{item.filename}</span>
+                  <span className="hist-meta">{item.filetype ?? '—'} · {fmtDateShort(item.created_at)}</span>
+                </div>
+                <div className="hist-right">
+                  {viewingId === item.id
+                    ? <div className="spinner" style={{ width: '16px', height: '16px', flexShrink: 0 }} />
+                    : (
+                      <span
+                        className="hist-score"
+                        style={{
+                          color:      scoreColor(item.score),
+                          background: scoreBg(item.score),
+                        }}
+                      >
+                        {item.score}
+                      </span>
+                    )
+                  }
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--muted)', flexShrink: 0 }}>
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Historial de pagos (solo Pro o si hay pagos) ── */}
+      {(isPro || (payments !== null && payments.length > 0)) && (
+        <div className="usage-card">
+          <div className="usage-head" style={{ marginBottom: '14px' }}>
+            <span className="usage-label">Historial de pagos</span>
+          </div>
+
+          {payments === null && (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+              <div className="spinner" style={{ width: '20px', height: '20px' }} />
+            </div>
+          )}
+
+          {payments !== null && payments.length === 0 && (
+            <p style={{ fontSize: '13px', color: 'var(--muted)', textAlign: 'center', padding: '12px 0' }}>
+              Sin pagos registrados.
+            </p>
+          )}
+
+          {payments !== null && payments.length > 0 && (
+            <div className="pay-list">
+              {payments.map(p => (
+                <div key={p.id} className="pay-item">
+                  <div className="pay-main">
+                    <span className="pay-desc">{p.description || 'DocVerify Plan Pro'}</span>
+                    <span className="pay-date">{fmtDateShort(p.created_at)}</span>
+                  </div>
+                  <div className="pay-right">
+                    <span className="pay-amount">{fmtAmount(p.amount, p.currency)}</span>
+                    <span
+                      className="pay-status"
+                      style={{
+                        color:      p.status === 'paid' ? 'var(--success)' : p.status === 'failed' ? 'var(--danger)' : 'var(--warning)',
+                        background: p.status === 'paid' ? 'var(--success-bg)' : p.status === 'failed' ? 'var(--danger-bg)' : 'var(--warning-bg)',
+                      }}
+                    >
+                      {p.status === 'paid' ? 'Pagado' : p.status === 'failed' ? 'Fallido' : 'Pendiente'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
