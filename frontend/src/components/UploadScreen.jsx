@@ -8,10 +8,18 @@ const DEMO_FILES = [
   { name: 'Factura_Adulterada_2024.pdf',           ext: 'PDF',  size: '1.1 MB', desc: 'Ejemplo con inconsistencias críticas — score 35% · Sospechoso' },
 ];
 
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
+
 export default function UploadScreen({ onStart }) {
   const [dragging, setDragging] = useState(false);
+  const [sizeError, setSizeError] = useState(false);
 
   const handleFile = useCallback((f) => {
+    if (f.size > MAX_FILE_SIZE) {
+      setSizeError(true);
+      return;
+    }
+    setSizeError(false);
     onStart({
       name: f.name,
       size: `${(f.size / 1048576).toFixed(1)} MB`,
@@ -56,6 +64,11 @@ export default function UploadScreen({ onStart }) {
           onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f); }}
         />
       </div>
+      {sizeError && (
+        <p style={{ color: 'var(--danger)', fontSize: '13px', textAlign: 'center', marginTop: '10px' }}>
+          El archivo supera el límite de 20 MB. Por favor elige un archivo más pequeño.
+        </p>
+      )}
 
       <div className="demo-section">
         <div className="demo-lbl">Documentos de demostración</div>

@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -8,14 +9,20 @@ load_dotenv()
 
 from flask import Flask, jsonify, request, send_file
 from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from supabase import create_client
+from werkzeug.utils import secure_filename
 
 from analyzers import analyze_file
 from analyzers.veryfi_analyzer import analyze_with_veryfi
 
-app = Flask(__name__)
+# ── App setup ────────────────────────────────────────────────────────────────
 
-_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")]
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # 20 MB hard limit
+
+_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
 CORS(app, origins=_origins)
 
 supabase_client = create_client(
@@ -23,15 +30,42 @@ supabase_client = create_client(
     os.environ["SUPABASE_KEY"],
 )
 
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=[],
+    storage_uri="memory://",
+)
+
+# ── Constants ─────────────────────────────────────────────────────────────────
+
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".doc", ".jpg", ".jpeg", ".png", ".tiff", ".tif"}
+
+# Magic byte signatures — validates actual file content, not just extension
+_EXT_MAGIC: dict[str, list[bytes]] = {
+    ".pdf":  [b"%PDF"],
+    ".docx": [b"PK\x03\x04"],
+    ".doc":  [b"\xd0\xcf\x11\xe0", b"PK\x03\x04"],
+    ".jpg":  [b"\xff\xd8\xff"],
+    ".jpeg": [b"\xff\xd8\xff"],
+    ".png":  [b"\x89PNG"],
+    ".tiff": [b"II*\x00", b"MM\x00*"],
+    ".tif":  [b"II*\x00", b"MM\x00*"],
+}
+
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _valid_magic(stream, ext: str) -> bool:
+    """Check that the first bytes match the declared file extension."""
+    header = stream.read(8)
+    stream.seek(0)
+    return any(header[: len(sig)] == sig for sig in _EXT_MAGIC.get(ext, []))
 
 
 def _merge_veryfi(result: dict, veryfi: dict | None) -> dict:
-    """
-    Integra los hallazgos de Veryfi en el resultado existente.
-    Agrega alertas al principio para que sean visibles primero y
-    ajusta el score restando las deducciones correspondientes.
-    """
     if not veryfi:
         result["ai_analysis"] = None
         return result
@@ -40,10 +74,8 @@ def _merge_veryfi(result: dict, veryfi: dict | None) -> dict:
     new_warnings = veryfi["new_warnings"]
 
     if new_critical or new_warnings:
-        # Insertar alertas de Veryfi al principio de cada lista
         result["critical"] = [{"label": i["label"], "desc": i["desc"]} for i in new_critical] + result["critical"]
         result["warnings"] = [{"label": i["label"], "desc": i["desc"]} for i in new_warnings] + result["warnings"]
-        # Ajustar score sumando las deducciones de Veryfi
         deduction = sum(i["deduction"] for i in new_critical) + sum(i["deduction"] for i in new_warnings)
         result["score"] = max(0, result["score"] - deduction)
 
@@ -55,7 +87,21 @@ def _merge_veryfi(result: dict, veryfi: dict | None) -> dict:
     return result
 
 
+# ── Security headers (all responses) ─────────────────────────────────────────
+
+@app.after_request
+def set_security_headers(response):
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+# ── Routes ────────────────────────────────────────────────────────────────────
+
 @app.route("/upload", methods=["POST"])
+@limiter.limit("10 per minute; 60 per hour")
 def upload():
     if "file" not in request.files:
         return jsonify({"error": "No se recibió ningún archivo"}), 400
@@ -64,9 +110,18 @@ def upload():
     if not f.filename:
         return jsonify({"error": "Nombre de archivo vacío"}), 400
 
-    ext = os.path.splitext(f.filename)[1].lower()
+    # Sanitize filename to prevent path traversal
+    safe_name = secure_filename(f.filename)
+    if not safe_name:
+        return jsonify({"error": "Nombre de archivo inválido"}), 400
+
+    ext = os.path.splitext(safe_name)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         return jsonify({"error": f"Tipo de archivo no soportado: {ext}"}), 415
+
+    # Validate magic bytes — extension alone is not enough
+    if not _valid_magic(f.stream, ext):
+        return jsonify({"error": "El contenido del archivo no corresponde a su extensión"}), 415
 
     file_id = str(uuid.uuid4())
 
@@ -75,9 +130,8 @@ def upload():
         tmp_path = tmp.name
 
     try:
-        # Ejecutar análisis principal y Veryfi en paralelo
         with ThreadPoolExecutor(max_workers=2) as executor:
-            fut_main   = executor.submit(analyze_file, tmp_path, f.filename)
+            fut_main   = executor.submit(analyze_file, tmp_path, safe_name)
             fut_veryfi = executor.submit(analyze_with_veryfi, tmp_path)
 
         result = fut_main.result()
@@ -85,9 +139,10 @@ def upload():
         result = _merge_veryfi(result, veryfi)
 
         supabase_client.table("analyses").insert({"id": file_id, **result}).execute()
-    except Exception as e:
+    except Exception:
+        app.logger.exception("Analysis failed for file_id=%s", file_id)
         os.unlink(tmp_path)
-        return jsonify({"error": f"Error durante el análisis: {str(e)}"}), 500
+        return jsonify({"error": "Error interno durante el análisis. Intenta nuevamente."}), 500
 
     os.unlink(tmp_path)
     return jsonify({"id": file_id})
@@ -95,6 +150,9 @@ def upload():
 
 @app.route("/result/<file_id>", methods=["GET"])
 def get_result(file_id):
+    if not UUID_RE.match(file_id):
+        return jsonify({"error": "ID inválido"}), 400
+
     try:
         row = supabase_client.table("analyses").select("*").eq("id", file_id).single().execute()
         result = row.data
@@ -108,6 +166,9 @@ def get_result(file_id):
 
 @app.route("/report/<file_id>", methods=["GET"])
 def get_report(file_id):
+    if not UUID_RE.match(file_id):
+        return jsonify({"error": "ID inválido"}), 400
+
     try:
         row = supabase_client.table("analyses").select("*").eq("id", file_id).single().execute()
         result = row.data
@@ -161,17 +222,32 @@ def get_report(file_id):
 
     report_text = "\n".join(lines)
 
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".txt", mode="w", encoding="utf-8")
-    tmp.write(report_text)
-    tmp.close()
+    tmp_report = tempfile.NamedTemporaryFile(delete=False, suffix=".txt", mode="w", encoding="utf-8")
+    tmp_report.write(report_text)
+    tmp_report.close()
+    report_path = tmp_report.name
 
-    safe_name = result["filename"].rsplit(".", 1)[0]
+    # Clean up temp file after response is sent
+    @app.after_this_request
+    def _cleanup(response):
+        try:
+            os.unlink(report_path)
+        except OSError:
+            pass
+        return response
+
+    safe_name = secure_filename(result["filename"].rsplit(".", 1)[0] or "documento")
     return send_file(
-        tmp.name,
+        report_path,
         as_attachment=True,
         download_name=f"docverify-{safe_name}.txt",
         mimetype="text/plain",
     )
+
+
+@app.route("/healthz", methods=["GET"])
+def healthz():
+    return jsonify({"status": "ok"}), 200
 
 
 if __name__ == "__main__":

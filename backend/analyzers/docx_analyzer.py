@@ -23,6 +23,12 @@ def _fmt_short(dt):
 
 
 def analyze_docx(file_path, filename):
+    import zipfile
+    # ZIP bomb protection: reject if uncompressed content exceeds 100 MB
+    with zipfile.ZipFile(file_path) as z:
+        if sum(i.file_size for i in z.infolist()) > 100 * 1024 * 1024:
+            raise ValueError("Archivo demasiado grande al descomprimir")
+
     doc = Document(file_path)
     props = doc.core_properties
 

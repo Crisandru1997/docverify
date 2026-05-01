@@ -4,6 +4,8 @@ from datetime import datetime
 
 from PIL import Image
 from PIL.ExifTags import TAGS, GPSTAGS
+
+Image.MAX_IMAGE_PIXELS = 50_000_000  # ~7000×7000 — bloquea decompression bombs
 from .score_calculator import calculate_score, strip_deductions
 
 MONTHS_ES = [

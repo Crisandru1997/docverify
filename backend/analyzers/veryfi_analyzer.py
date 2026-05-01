@@ -74,7 +74,7 @@ def analyze_with_veryfi(file_path: str) -> dict | None:
         )
         print(f"[Veryfi] Respuesta recibida. fraud={data.get('meta', {}).get('fraud')}", file=sys.stderr)
     except Exception as exc:
-        print(f"[Veryfi] Error al llamar la API: {exc}", file=sys.stderr)
+        print(f"[Veryfi] Error al llamar la API: {type(exc).__name__}", file=sys.stderr)
         return None
 
     meta        = data.get("meta", {})
