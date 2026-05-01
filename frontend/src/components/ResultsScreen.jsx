@@ -136,6 +136,40 @@ function getFinalRecommendation(score, criticalCount, warningCount) {
   };
 }
 
+// ── Simplificar nombre de software productor ─────────────────────────────────
+function simplifyProducer(raw) {
+  if (!raw) return 'Desconocido';
+  const s = raw.toLowerCase();
+  if (s.includes('google docs') || s.includes('skia'))  return 'Google Docs';
+  if (s.includes('google'))                              return 'Google';
+  if (s.includes('microsoft word'))                     return 'Microsoft Word';
+  if (s.includes('microsoft excel'))                    return 'Microsoft Excel';
+  if (s.includes('microsoft powerpoint'))               return 'Microsoft PowerPoint';
+  if (s.includes('microsoft'))                          return 'Microsoft Office';
+  if (s.includes('adobe acrobat'))                      return 'Adobe Acrobat';
+  if (s.includes('adobe pdf library'))                  return 'Adobe Acrobat';
+  if (s.includes('adobe pdf'))                          return 'Adobe PDF';
+  if (s.includes('adobe'))                              return 'Adobe';
+  if (s.includes('libreoffice'))                        return 'LibreOffice';
+  if (s.includes('openoffice'))                         return 'OpenOffice';
+  if (s.includes('apple pages') || s.includes('pages')
+      || s.includes('quartz pdfcontext'))               return 'Apple Pages / macOS';
+  if (s.includes('wps'))                                return 'WPS Office';
+  if (s.includes('chromium') || s.includes('chrome'))  return 'Google Chrome';
+  if (s.includes('firefox'))                            return 'Firefox';
+  if (s.includes('itext'))                              return 'iText';
+  if (s.includes('reportlab'))                          return 'ReportLab';
+  if (s.includes('fpdf'))                               return 'FPDF';
+  if (s.includes('pdfium'))                             return 'PDFium';
+  if (s.includes('nitro'))                              return 'Nitro PDF';
+  if (s.includes('foxit'))                              return 'Foxit';
+  if (s.includes('pdftk'))                              return 'PDFtk';
+  if (s.includes('canva'))                              return 'Canva';
+  if (s.includes('gimp'))                               return 'GIMP';
+  if (s.includes('photoshop'))                          return 'Adobe Photoshop';
+  return 'Desconocido';
+}
+
 export default function ResultsScreen({ file, result, onReset }) {
   const [open, setOpen] = useState(false);
   const r = result;
@@ -302,7 +336,7 @@ export default function ResultsScreen({ file, result, onReset }) {
                     </div>
                   )}
                 </div>
-                <div className="mval">{m.v}</div>
+                <div className="mval">{m.k === 'Generado por' ? simplifyProducer(m.v) : m.v}</div>
               </div>
             ))}
           </div>
