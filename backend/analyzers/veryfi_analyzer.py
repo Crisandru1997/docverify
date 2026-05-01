@@ -52,12 +52,15 @@ def analyze_with_veryfi(file_path: str) -> dict | None:
     Llama a la API de Veryfi para detección de fraude/IA.
     Devuelve None si las credenciales no están configuradas o si ocurre un error.
     """
+    import sys
+
     client_id     = os.getenv("VERYFI_CLIENT_ID")
     client_secret = os.getenv("VERYFI_CLIENT_SECRET")
     username      = os.getenv("VERYFI_USERNAME")
     api_key       = os.getenv("VERYFI_API_KEY")
 
     if not all([client_id, client_secret, username, api_key]):
+        print("[Veryfi] Credenciales no configuradas — análisis de IA omitido.", file=sys.stderr)
         return None
 
     try:
@@ -69,7 +72,9 @@ def analyze_with_veryfi(file_path: str) -> dict | None:
             delete_after_processing=True,
             max_pages_to_process=1,
         )
-    except Exception:
+        print(f"[Veryfi] Respuesta recibida. fraud={data.get('meta', {}).get('fraud')}", file=sys.stderr)
+    except Exception as exc:
+        print(f"[Veryfi] Error al llamar la API: {exc}", file=sys.stderr)
         return None
 
     meta        = data.get("meta", {})

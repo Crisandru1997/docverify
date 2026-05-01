@@ -321,24 +321,34 @@ export default function ResultsScreen({ file, result, onReset }) {
         </div>
       </div>
 
-      {r.ai_analysis && r.ai_analysis.detected_labels?.length > 0 && (
+      {r.ai_analysis && (
         <div className="section">
           <div className="sec-title">Análisis de IA</div>
           <div className="ai-summary">
-            <div className={`ai-badge ai-badge-${r.ai_analysis.fraud_color}`}>
-              {r.ai_analysis.fraud_color === 'red'    && 'Alto riesgo de alteración con IA'}
-              {r.ai_analysis.fraud_color === 'yellow' && 'Posibles indicios de alteración con IA'}
-            </div>
-            <div className="alert-items" style={{ marginTop: '10px' }}>
-              {r.ai_analysis.detected_labels.map((label, i) => (
-                <div key={i} className={`aitem ${r.ai_analysis.fraud_color === 'red' ? 'r' : 'y'}`}>
-                  <div className="aitem-ico"><IcoError /></div>
-                  <div>
-                    <div className="aitem-label">{label}</div>
-                  </div>
+            {r.ai_analysis.detected_labels?.length > 0 ? (
+              <>
+                <div className={`ai-badge ai-badge-${r.ai_analysis.fraud_color}`}>
+                  {r.ai_analysis.fraud_color === 'red'    && 'Alto riesgo de alteración con IA'}
+                  {r.ai_analysis.fraud_color === 'yellow' && 'Posibles indicios de alteración con IA'}
                 </div>
-              ))}
-            </div>
+                <div className="alert-items" style={{ marginTop: '10px' }}>
+                  {r.ai_analysis.detected_labels.map((label, i) => (
+                    <div key={i} className={`aitem ${r.ai_analysis.fraud_color === 'red' ? 'r' : 'y'}`}>
+                      <div className="aitem-ico"><IcoError /></div>
+                      <div><div className="aitem-label">{label}</div></div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="aitem g">
+                <div className="aitem-ico"><IcoCheck /></div>
+                <div>
+                  <div className="aitem-label">Sin indicadores de IA detectados</div>
+                  <div className="aitem-desc">No se encontraron señales de generación o alteración con inteligencia artificial.</div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
