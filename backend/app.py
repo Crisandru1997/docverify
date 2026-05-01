@@ -5,7 +5,6 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
-import jwt as pyjwt
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -57,28 +56,20 @@ _EXT_MAGIC: dict[str, list[bytes]] = {
 
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
-SUPABASE_JWT_SECRET = os.environ.get("SUPABASE_JWT_SECRET", "")
 MONTHLY_LIMIT = 10
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _require_auth():
-    """Valida el JWT Bearer. Retorna (user_id, None) o (None, response_tuple)."""
+    """Valida el Bearer token via Supabase Auth. Retorna (user_id, None) o (None, response_tuple)."""
     token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
     if not token:
         return None, (jsonify({"error": "auth_required"}), 401)
     try:
-        payload = pyjwt.decode(
-            token,
-            SUPABASE_JWT_SECRET,
-            algorithms=["HS256"],
-            audience="authenticated",
-        )
-        return payload["sub"], None
-    except pyjwt.ExpiredSignatureError:
-        return None, (jsonify({"error": "token_expired"}), 401)
-    except pyjwt.InvalidTokenError:
+        user_response = supabase_client.auth.get_user(token)
+        return user_response.user.id, None
+    except Exception:
         return None, (jsonify({"error": "invalid_token"}), 401)
 
 
