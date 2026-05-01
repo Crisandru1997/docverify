@@ -118,7 +118,7 @@ export default function PlansScreen() {
           </ul>
           {subLoading ? (
             <button className="btn btn-primary plan-btn" disabled>
-              <div className="spinner" style={{ width: '14px', height: '14px' }} />
+              <span className="plan-btn-spinner" aria-hidden="true" />
             </button>
           ) : isPro ? (
             <button className="btn btn-ghost plan-btn" disabled>Activo</button>
