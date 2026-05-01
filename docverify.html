@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="es">
+<head><script>(function(){
+  function makeStore(){
+    var data = {};
+    var api = {
+      getItem: function(k){ return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+      setItem: function(k, v){ data[k] = String(v); },
+      removeItem: function(k){ delete data[k]; },
+      clear: function(){ data = {}; },
+      key: function(i){ return Object.keys(data)[i] || null; }
+    };
+    Object.defineProperty(api, 'length', { get: function(){ return Object.keys(data).length; } });
+    return api;
+  }
+  function tryShim(name){
+    var works = false;
+    try { works = !!window[name] && typeof window[name].getItem === 'function'; void window[name].length; }
+    catch (_) { works = false; }
+    if (works) return;
+    try { Object.defineProperty(window, name, { configurable: true, value: makeStore() }); }
+    catch (_) { try { window[name] = makeStore(); } catch (__) {} }
+  }
+  tryShim('localStorage');
+  tryShim('sessionStorage');
+})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocVerify — Verificación Forense de Documentos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg:         oklch(10% 0.018 255);
+      --surface:    oklch(14% 0.020 255);
+      --surface-2:  oklch(17% 0.020 255);
+      --surface-3:  oklch(21% 0.018 255);
+      --fg:         oklch(91% 0.007 250);
+      --fg-2:       oklch(72% 0.010 250);
+      --muted:      oklch(52% 0.014 250);
+      --border:     oklch(21% 0.020 255);
+      --border-2:   oklch(28% 0.018 255);
+      --accent:     oklch(63% 0.22 232);
+      --accent-2:   oklch(68% 0.18 222);
+      --accent-bg:  oklch(63% 0.22 232 / 0.10);
+      --accent-bdr: oklch(63% 0.22 232 / 0.30);
+      --success:    oklch(68% 0.18 145);
+      --success-bg: oklch(68% 0.18 145 / 0.10);
+      --warning:    oklch(72% 0.16 70);
+      --warning-bg: oklch(72% 0.16 70 / 0.10);
+      --danger:     oklch(62% 0.20 25);
+      --danger-bg:  oklch(62% 0.20 25 / 0.10);
+      --font:       'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --mono:       'JetBrains Mono', ui-monospace, Menlo, monospace;
+      --r:          10px;
+      --r-lg:       16px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell { display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ── Nav ─────────────────────────────────────── */
+    .nav {
+      height: 58px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      background: oklch(10% 0.018 255 / 0.85);
+      backdrop-filter: blur(16px);
+      position: sticky; top: 0; z-index: 50;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; text-decoration: none; }
+    .logo-text { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg); }
+    .logo-text em { color: var(--accent); font-style: normal; }
+    .nav-right { display: flex; align-items: center; gap: 4px; }
+    .nav-btn {
+      padding: 5px 12px; font-size: 13px; font-weight: 500;
+      color: var(--muted); background: none; border: none; border-radius: 6px;
+      cursor: pointer; font-family: var(--font); transition: all 0.15s;
+    }
+    .nav-btn:hover { color: var(--fg); background: var(--surface); }
+    .nav-pill {
+      font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.04em;
+      padding: 3px 10px; border-radius: 20px;
+      background: var(--accent-bg); border: 1px solid var(--accent-bdr); color: var(--accent);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .nav-pill::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--success); box-shadow: 0 0 6px var(--success);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    /* ── Main ────────────────────────────────────── */
+    .main { flex: 1; padding: 52px 24px; width: 100%; max-width: 1160px; margin: 0 auto; }
+
+    /* ── Upload ──────────────────────────────────── */
+    .upload-wrap { max-width: 640px; margin: 0 auto; }
+    .upload-hdr { text-align: center; margin-bottom: 40px; }
+    .eyebrow {
+      font-family: var(--mono); font-size: 11px; font-weight: 500;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--accent); display: block; margin-bottom: 14px;
+    }
+    .upload-hdr h1 {
+      font-size: clamp(24px, 4vw, 36px); font-weight: 700;
+      letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 12px;
+    }
+    .upload-hdr p { font-size: 15px; color: var(--muted); line-height: 1.65; max-width: 460px; margin: 0 auto; }
+
+    .dropzone {
+      border: 1.5px dashed var(--border-2);
+      border-radius: var(--r-lg);
+      padding: 52px 32px; text-align: center;
+      cursor: pointer; transition: all 0.2s;
+      background: var(--surface); position: relative; overflow: hidden;
+    }
+    .dropzone::after {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, var(--accent-bg) 0%, transparent 65%);
+      opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    }
+    .dropzone:hover, .dropzone.dz-active { border-color: var(--accent); border-style: solid; }
+    .dropzone:hover::after, .dropzone.dz-active::after { opacity: 1; }
+    .dropzone.dz-active { transform: scale(1.006); }
+    .dz-icon {
+      width: 70px; height: 70px; margin: 0 auto 22px;
+      border-radius: 18px; background: var(--accent-bg); border: 1px solid var(--accent-bdr);
+      display: flex; align-items: center; justify-content: center;
+      position: relative; z-index: 1;
+    }
+    .dropzone h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; position: relative; z-index: 1; }
+    .dropzone p { font-size: 13px; color: var(--muted); margin-bottom: 22px; position: relative; z-index: 1; }
+    .chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 1; }
+    .chip {
+      font-family: var(--mono); font-size: 11px; font-weight: 500;
+      padding: 3px 9px; border-radius: 4px;
+      background: var(--surface-2); border: 1px solid var(--border-2); color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .demo-section { margin-top: 40px; }
+    .demo-lbl {
+      font-family: var(--mono); font-size: 10px; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    }
+    .demo-list { display: flex; flex-direction: column; gap: 7px; }
+    .demo-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 15px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); cursor: pointer; transition: all 0.15s;
+    }
+    .demo-item:hover { border-color: var(--border-2); background: var(--surface-2); }
+    .ftype {
+      width: 38px; height: 38px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-size: 9px; font-weight: 600; letter-spacing: 0.03em;
+      flex-shrink: 0;
+    }
+    .ftype.pdf  { background: var(--danger-bg);  border: 1px solid oklch(62% 0.20 25 / 0.25);  color: var(--danger);  }
+    .ftype.docx { background: var(--accent-bg);  border: 1px solid var(--accent-bdr);           color: var(--accent);  }
+    .ftype.jpg  { background: var(--success-bg); border: 1px solid oklch(68% 0.18 145 / 0.25); color: var(--success); }
+    .fmeta { flex: 1; min-width: 0; }
+    .fname { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fdesc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .fhint { font-size: 12px; font-weight: 600; color: var(--accent); opacity: 0; transition: opacity 0.15s; white-space: nowrap; }
+    .demo-item:hover .fhint { opacity: 1; }
+
+    /* ── Analyzing ───────────────────────────────── */
+    .analyzing-wrap { max-width: 520px; margin: 0 auto; text-align: center; }
+    .analyzing-wrap h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .ana-file { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 44px; }
+
+    .spinner {
+      width: 80px; height: 80px; border-radius: 50%;
+      border: 3px solid var(--border); border-top-color: var(--accent);
+      animation: spin 0.85s linear infinite;
+      margin: 0 auto 32px; position: relative;
+    }
+    .spinner::after {
+      content: ''; position: absolute; inset: 9px; border-radius: 50%;
+      border: 2px solid var(--border-2); border-bottom-color: var(--accent-2);
+      animation: spin 0.55s linear infinite reverse;
+    }
+
+    .prog-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+    .prog-track { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 18px; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 2px; transition: width 0.5s ease; }
+
+    .step-list { display: flex; flex-direction: column; gap: 7px; margin-top: 28px; text-align: left; }
+    .step-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px; border-radius: var(--r);
+      border: 1px solid var(--border); background: var(--surface);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .step-row.s-done    { border-color: oklch(68% 0.18 145 / 0.20); background: oklch(68% 0.18 145 / 0.04); }
+    .step-row.s-current { border-color: var(--accent-bdr); background: var(--accent-bg); }
+    .step-txt { font-size: 13px; color: var(--muted); }
+    .step-row.s-done    .step-txt { color: var(--fg-2); }
+    .step-row.s-current .step-txt { color: var(--fg); }
+
+    /* ── Results ─────────────────────────────────── */
+    .results-wrap { max-width: 1100px; margin: 0 auto; }
+    .res-hdr { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
+    .res-finfo { display: flex; align-items: center; gap: 15px; }
+    .res-ficon {
+      width: 50px; height: 50px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-size: 11px; font-weight: 600; flex-shrink: 0;
+      background: var(--danger-bg); border: 1px solid oklch(62% 0.20 25 / 0.30); color: var(--danger);
+    }
+    .res-fname { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 3px; }
+    .res-fsub  { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+    .res-btns  { display: flex; gap: 8px; flex-shrink: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 18px; border-radius: var(--r);
+      font-size: 13px; font-weight: 600; font-family: var(--font);
+      cursor: pointer; transition: all 0.15s; border: none;
+    }
+    .btn-ghost   { background: var(--surface-2); border: 1px solid var(--border-2); color: var(--fg-2); }
+    .btn-ghost:hover { background: var(--surface-3); color: var(--fg); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+    .score-alerts { display: grid; grid-template-columns: 216px 1fr; gap: 14px; margin-bottom: 14px; }
+    @media (max-width: 800px) { .score-alerts { grid-template-columns: 1fr; } }
+
+    .score-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+      padding: 26px 18px; display: flex; flex-direction: column; align-items: center; text-align: center;
+    }
+    .score-lbl { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+    .score-verdict {
+      margin-top: 12px; font-size: 12px; font-weight: 700;
+      padding: 4px 12px; border-radius: 20px; letter-spacing: 0.02em;
+    }
+    .v-ok   { background: var(--success-bg); color: var(--success); border: 1px solid oklch(68% 0.18 145 / 0.30); }
+    .v-warn { background: var(--warning-bg); color: var(--warning); border: 1px solid oklch(72% 0.16 70  / 0.30); }
+    .v-fail { background: var(--danger-bg);  color: var(--danger);  border: 1px solid oklch(62% 0.20 25  / 0.30); }
+    .score-note { margin-top: 10px; font-size: 11px; color: var(--muted); line-height: 1.55; }
+
+    .alerts-stack { display: flex; flex-direction: column; gap: 10px; }
+    .alert-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 13px 17px; }
+    .ag-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .ag-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--fg-2); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .dot-r { background: var(--danger);  box-shadow: 0 0 5px var(--danger);  }
+    .dot-y { background: var(--warning); box-shadow: 0 0 5px var(--warning); }
+    .dot-g { background: var(--success); box-shadow: 0 0 5px var(--success); }
+    .ag-cnt { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; }
+    .cnt-r { background: var(--danger-bg);  color: var(--danger);  }
+    .cnt-y { background: var(--warning-bg); color: var(--warning); }
+    .cnt-g { background: var(--success-bg); color: var(--success); }
+
+    .alert-items { display: flex; flex-direction: column; gap: 6px; }
+    .alert-items.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    @media (max-width: 960px) { .alert-items.two-col { grid-template-columns: 1fr; } }
+
+    .aitem { display: flex; gap: 9px; padding: 9px 11px; border-radius: 7px; font-size: 12px; line-height: 1.5; align-items: flex-start; }
+    .aitem.r { background: var(--danger-bg);  border-left: 2px solid var(--danger);  }
+    .aitem.y { background: var(--warning-bg); border-left: 2px solid var(--warning); }
+    .aitem.g { background: var(--success-bg); border-left: 2px solid var(--success); }
+    .aitem-ico   { flex-shrink: 0; margin-top: 1px; }
+    .aitem-label { font-weight: 600; margin-bottom: 1px; }
+    .aitem-desc  { color: var(--muted); font-size: 11px; }
+
+    .section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px 20px; margin-bottom: 12px; }
+    .sec-title { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 9px; }
+    .mitem { padding: 10px 12px; background: var(--surface-2); border-radius: var(--r); border: 1px solid var(--border); }
+    .mkey { font-family: var(--mono); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 4px; }
+    .mval { font-size: 13px; font-weight: 500; word-break: break-word; font-variant-numeric: tabular-nums; }
+
+    .coll-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 20px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+      font-size: 13px; font-weight: 600; color: var(--fg-2); font-family: var(--font);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .coll-btn:hover { background: var(--surface-2); color: var(--fg); }
+    .coll-btn.is-open { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+    .coll-body {
+      background: var(--surface); border: 1px solid var(--border); border-top: none;
+      border-bottom-left-radius: var(--r-lg); border-bottom-right-radius: var(--r-lg);
+      padding: 14px 20px; margin-bottom: 12px;
+    }
+    .raw-tbl { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+    .raw-tbl th { text-align: left; padding: 7px 10px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; font-size: 10px; }
+    .raw-tbl td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .raw-tbl tr:last-child td { border-bottom: none; }
+    .raw-tbl tr:hover td { background: var(--surface-2); }
+    .tbl-f { color: var(--accent); font-weight: 500; }
+    .tbl-v { color: var(--fg-2); word-break: break-all; }
+    .tbl-s { color: var(--muted); }
+
+    .chev { transition: transform 0.2s; display: inline-flex; }
+    .chev.open { transform: rotate(180deg); }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: var(--muted); font-family: var(--mono);
+      flex-wrap: wrap; gap: 8px;
+    }
+    .footer a { color: var(--muted); text-decoration: none; }
+    .footer a:hover { color: var(--fg); }
+    .fsep { color: var(--border-2); margin: 0 6px; }
+
+    @keyframes spin  { to { transform: rotate(360deg); } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .fade-up { animation: fadeUp 0.35s ease both; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+/* ── Data ──────────────────────────────────────────────────────────────────── */
+
+const STEPS = [
+  { id: 'extract',  label: 'Extrayendo metadatos del documento'     },
+  { id: 'struct',   label: 'Analizando estructura del archivo'       },
+  { id: 'hash',     label: 'Verificando integridad del hash MD5'     },
+  { id: 'mods',     label: 'Detectando posibles modificaciones'      },
+  { id: 'exif',     label: 'Examinando propiedades EXIF'             },
+  { id: 'score',    label: 'Calculando índice de confianza'          },
+];
+
+const DEMO_FILES = [
+  { name: 'Contrato_Obra_Edificio_Central.pdf',  ext: 'PDF',  size: '2.4 MB', desc: 'Constructora Andes SpA — Contrato de obra mayor'        },
+  { name: 'Plano_Arquitectonico_Torre_Norte.docx', ext: 'DOCX', size: '1.8 MB', desc: 'Estudio Arq. Cifuentes — Plano arquitectónico piso 3' },
+  { name: 'OrdenCompra_Materiales_2024.jpg',       ext: 'JPG',  size: '0.9 MB', desc: 'Maestranza del Sur — OC N° 4821'                      },
+];
+
+const MOCK = {
+  filename: 'Contrato_Obra_Edificio_Central.pdf',
+  filesize: '2.4 MB', filetype: 'PDF', pages: 12, score: 73,
+  scanned: '1 de mayo de 2025, 14:32',
+  critical: [
+    { label: 'Modificación posterior a la firma',
+      desc: 'La fecha de modificación del archivo es 3 días posterior a la firma electrónica registrada. El documento podría haber sido alterado después de firmarse.' },
+    { label: 'Capas de objetos ocultos detectadas',
+      desc: 'Se detectaron 2 capas de objetos ocultos en el PDF. Esto puede indicar que se ocultó contenido original antes de imprimir o firmar.' },
+  ],
+  warnings: [
+    { label: 'Autor no coincide con firmante',
+      desc: 'El campo "Author" del PDF (Juan García) no coincide con el nombre del firmante digital registrado (J. García Morales).' },
+    { label: 'Versión de software inconsistente',
+      desc: 'El documento declara ser PDF/A-2b, un formato que Word 2019 no genera de forma nativa. Posible conversión posterior.' },
+    { label: 'Metadatos EXIF incompletos',
+      desc: 'Las imágenes adjuntas no contienen datos EXIF de cámara ni geolocalización, lo cual es inusual en fotografías de obra.' },
+  ],
+  ok: [
+    { label: 'Integridad del archivo',  desc: 'Hash MD5 verificado. Sin alteraciones en tránsito.'     },
+    { label: 'Estructura PDF válida',   desc: 'Sin anomalías en el árbol de objetos interno del PDF.'  },
+    { label: 'Nombre de archivo',       desc: 'Sigue la convención de nomenclatura del proyecto.'      },
+    { label: 'Fecha de creación',       desc: 'Dentro del rango de fechas esperado para el proyecto.'  },
+    { label: 'Tamaño del archivo',      desc: 'Proporcional al número de páginas y adjuntos declarados.' },
+  ],
+  meta: [
+    { k: 'Autor',               v: 'Juan García Morales'           },
+    { k: 'Empresa',             v: 'Constructora Andes SpA'        },
+    { k: 'Fecha de creación',   v: '15 mar 2024, 14:32'            },
+    { k: 'Última modificación', v: '18 mar 2024, 09:17'            },
+    { k: 'Aplicación',          v: 'Microsoft Word 16.0'           },
+    { k: 'Generado por',        v: 'Acrobat PDFMaker 23.0'         },
+    { k: 'Versión PDF',         v: '1.7'                           },
+    { k: 'Páginas',             v: '12'                            },
+    { k: 'Idioma',              v: 'es-CL'                         },
+    { k: 'Cifrado',             v: 'No'                            },
+    { k: 'Firma digital',       v: 'Sí'                            },
+    { k: 'Tamaño',              v: '2.4 MB'                        },
+  ],
+  raw: [
+    { f: 'File:FileName',                  v: 'Contrato_Obra_Edificio_Central.pdf',   s: 'Sistema'     },
+    { f: 'File:FileSize',                  v: '2 506 240 bytes',                      s: 'Sistema'     },
+    { f: 'PDF:PDFVersion',                 v: '1.7',                                  s: 'PyMuPDF'     },
+    { f: 'PDF:PageCount',                  v: '12',                                   s: 'PyMuPDF'     },
+    { f: 'XMP:Creator',                    v: 'Juan García Morales',                  s: 'XMP'         },
+    { f: 'XMP:CreatorTool',                v: 'Microsoft® Word for Microsoft 365',    s: 'XMP'         },
+    { f: 'XMP:CreateDate',                 v: '2024:03:15 14:32:11+03:00',            s: 'XMP'         },
+    { f: 'XMP:ModifyDate',                 v: '2024:03:18 09:17:45+03:00',            s: 'XMP'         },
+    { f: 'PDF:Producer',                   v: 'Adobe PDF Library 23.3.74',            s: 'PyMuPDF'     },
+    { f: 'PDF:Subject',                    v: 'Contrato de Obra — Edificio Central',  s: 'PyMuPDF'     },
+    { f: 'PDF:Encrypted',                  v: 'No',                                   s: 'PyMuPDF'     },
+    { f: 'File:MD5',                       v: 'a3f5c8d21e4b96f07a18c3e52d7b4091',    s: 'hashlib'     },
+    { f: 'Signatures:HasDigitalSignature', v: 'True',                                 s: 'PyMuPDF'     },
+    { f: 'Signatures:SignatureDate',       v: '2024:03:15 16:45:00+03:00',            s: 'PyMuPDF'     },
+    { f: 'Signatures:SignerName',          v: 'J. García Morales',                    s: 'PyMuPDF'     },
+    { f: 'PDF:HiddenLayerCount',           v: '2',                                    s: 'python-docx' },
+    { f: 'ExifTool:ExifToolVersion',       v: '12.70',                                s: 'ExifTool'    },
+    { f: 'File:FileAccessDate',            v: '2025:05:01 14:32:09',                  s: 'Sistema'     },
+  ],
+};
+
+/* ── Icons ─────────────────────────────────────────────────────────────────── */
+
+const IcoShield = () => (
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+    <path d="M14 3L4 7V13.5C4 19.5 8.4 25.1 14 26.5C19.6 25.1 24 19.5 24 13.5V7L14 3Z"
+      fill="oklch(63% 0.22 232 / 0.12)" stroke="oklch(63% 0.22 232)" strokeWidth="1.5" strokeLinejoin="round"/>
+    <path d="M10 13.5L12.5 16.5L18.5 11"
+      stroke="oklch(63% 0.22 232)" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
+const IcoUpload = () => (
+  <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+    <path d="M17 24V13M17 13L12 18M17 13L22 18"
+      stroke="oklch(63% 0.22 232)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M9 26H25" stroke="oklch(63% 0.22 232 / 0.4)" strokeWidth="2" strokeLinecap="round"/>
+    <path d="M7 17C5 17 3 15.5 3 13.5C3 11.5 5 10 7 10C7.3 7.5 9.5 5.5 12 5.5C13.2 5.5 14.2 6 15 6.7C16.2 4 19 2.5 21.8 3.4C24.6 4.3 26 7 25.5 10C27.5 10.5 29 12 29 13.5C29 15.5 27 17 25 17H7Z"
+      stroke="oklch(63% 0.22 232 / 0.35)" strokeWidth="1.5"/>
+  </svg>
+);
+
+const IcoCheck = ({ s = 14 }) => (
+  <svg width={s} height={s} viewBox="0 0 14 14" fill="none">
+    <circle cx="7" cy="7" r="6" fill="oklch(68% 0.18 145 / 0.15)" stroke="oklch(68% 0.18 145)" strokeWidth="1"/>
+    <path d="M4.5 7L6.5 9L9.5 5" stroke="oklch(68% 0.18 145)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
+const IcoWarn = ({ s = 14 }) => (
+  <svg width={s} height={s} viewBox="0 0 14 14" fill="none">
+    <path d="M7 1.5L13 12.5H1L7 1.5Z" fill="oklch(72% 0.16 70 / 0.15)" stroke="oklch(72% 0.16 70)" strokeWidth="1" strokeLinejoin="round"/>
+    <path d="M7 6.5V9" stroke="oklch(72% 0.16 70)" strokeWidth="1.5" strokeLinecap="round"/>
+    <circle cx="7" cy="11" r="0.8" fill="oklch(72% 0.16 70)"/>
+  </svg>
+);
+
+const IcoError = ({ s = 14 }) => (
+  <svg width={s} height={s} viewBox="0 0 14 14" fill="none">
+    <circle cx="7" cy="7" r="6" fill="oklch(62% 0.20 25 / 0.15)" stroke="oklch(62% 0.20 25)" strokeWidth="1"/>
+    <path d="M4.5 4.5L9.5 9.5M9.5 4.5L4.5 9.5" stroke="oklch(62% 0.20 25)" strokeWidth="1.5" strokeLinecap="round"/>
+  </svg>
+);
+
+const IcoChevron = ({ open }) => (
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className={`chev${open ? ' open' : ''}`}>
+    <path d="M3 5.5L7 9.5L11 5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
+const IcoBack = () => (
+  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+    <path d="M8 2.5L4 6.5L8 10.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+);
+
+const IcoDownload = () => (
+  <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+    <path d="M6.5 2V8.5M6.5 8.5L4 6M6.5 8.5L9 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M2 11H11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+  </svg>
+);
+
+const IcoSpinning = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <circle cx="10" cy="10" r="8" stroke="oklch(21% 0.020 255)" strokeWidth="1.5"/>
+    <circle cx="10" cy="10" r="8" stroke="oklch(63% 0.22 232)" strokeWidth="1.5"
+      strokeDasharray="10 40" strokeLinecap="round"
+      style={{ animation: 'spin 0.85s linear infinite', transformOrigin: '10px 10px' }}/>
+  </svg>
+);
+
+const IcoPending = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <circle cx="10" cy="10" r="8" stroke="oklch(28% 0.018 255)" strokeWidth="1.5"/>
+  </svg>
+);
+
+/* ── Score Gauge ───────────────────────────────────────────────────────────── */
+
+const ScoreGauge = ({ score }) => {
+  const r = 52, circ = 2 * Math.PI * r;
+  const arc = (score / 100) * circ;
+  const color = score >= 75
+    ? 'oklch(68% 0.18 145)'
+    : score >= 50 ? 'oklch(72% 0.16 70)'
+    : 'oklch(62% 0.20 25)';
+  return (
+    <svg width="144" height="144" viewBox="0 0 144 144">
+      <circle cx="72" cy="72" r={r} fill="none" stroke="oklch(21% 0.020 255)" strokeWidth="9"/>
+      <circle cx="72" cy="72" r={r} fill="none" stroke={color} strokeWidth="9"
+        strokeDasharray={`${arc} ${circ}`} strokeLinecap="round"
+        transform="rotate(-90 72 72)"
+        style={{ transition: 'stroke-dasharray 1.3s cubic-bezier(0.4,0,0.2,1)' }}/>
+      <text x="72" y="63" textAnchor="middle" fill="white" fontSize="28" fontWeight="700"
+        fontFamily="Inter, system-ui, sans-serif" letterSpacing="-1">{score}</text>
+      <text x="72" y="80" textAnchor="middle" fill="oklch(52% 0.014 250)"
+        fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace" letterSpacing="3">CONFIANZA</text>
+    </svg>
+  );
+};
+
+/* ── Nav ───────────────────────────────────────────────────────────────────── */
+
+const Nav = ({ onHome }) => (
+  <nav className="nav">
+    <div className="logo" onClick={onHome} role="button">
+      <IcoShield />
+      <span className="logo-text">Doc<em>Verify</em></span>
+    </div>
+    <div className="nav-right">
+      <button className="nav-btn">Historial</button>
+      <button className="nav-btn">API</button>
+      <button className="nav-btn">Ayuda</button>
+      <span className="nav-pill">En línea</span>
+    </div>
+  </nav>
+);
+
+/* ── Screen 1 – Upload ─────────────────────────────────────────────────────── */
+
+const UploadScreen = ({ onStart }) => {
+  const [dragging, setDragging] = useState(false);
+
+  const handleFile = useCallback((f) => {
+    onStart({ name: f.name, size: `${(f.size / 1048576).toFixed(1)} MB`, ext: f.name.split('.').pop().toUpperCase() });
+  }, [onStart]);
+
+  return (
+    <div className="upload-wrap fade-up">
+      <div className="upload-hdr">
+        <span className="eyebrow">Análisis forense de documentos</span>
+        <h1>Verifica la autenticidad<br/>de tus documentos</h1>
+        <p>Detecta modificaciones, extrae metadatos ocultos y obtén un índice de confianza en segundos. Sin instalar nada.</p>
+      </div>
+
+      <div
+        className={`dropzone${dragging ? ' dz-active' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
+        onClick={() => document.getElementById('dv-file').click()}
+      >
+        <div className="dz-icon"><IcoUpload /></div>
+        <h2>Sube tu documento para verificar su autenticidad</h2>
+        <p>Arrastra y suelta aquí, o haz clic para seleccionar un archivo</p>
+        <div className="chips">
+          {['PDF', 'DOCX', 'JPG', 'PNG', 'TIFF'].map(ext => (
+            <span key={ext} className="chip">{ext}</span>
+          ))}
+        </div>
+        <input id="dv-file" type="file" accept=".pdf,.docx,.jpg,.jpeg,.png,.tiff"
+          style={{ display: 'none' }}
+          onChange={(e) => { const f = e.target.files[0]; if (f) handleFile(f); }}/>
+      </div>
+
+      <div className="demo-section">
+        <div className="demo-lbl">Documentos de demostración</div>
+        <div className="demo-list">
+          {DEMO_FILES.map(f => (
+            <div key={f.name} className="demo-item" onClick={() => onStart(f)}>
+              <div className={`ftype ${f.ext.toLowerCase()}`}>{f.ext}</div>
+              <div className="fmeta">
+                <div className="fname">{f.name}</div>
+                <div className="fdesc">{f.desc} · {f.size}</div>
+              </div>
+              <span className="fhint">Analizar →</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ── Screen 2 – Analyzing ──────────────────────────────────────────────────── */
+
+const AnalyzingScreen = ({ file, onDone }) => {
+  const [step, setStep] = useState(-1);
+  const [pct,  setPct]  = useState(0);
+
+  useEffect(() => {
+    let cancelled = false, i = 0;
+    const next = () => {
+      if (cancelled) return;
+      if (i >= STEPS.length) { setTimeout(() => { if (!cancelled) onDone(); }, 500); return; }
+      setStep(i);
+      setPct(Math.round(((i + 1) / STEPS.length) * 100));
+      i++;
+      setTimeout(next, 640 + Math.random() * 460);
+    };
+    const t = setTimeout(next, 320);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [onDone]);
+
+  const label = step >= 0 && step < STEPS.length ? STEPS[step].label : 'Iniciando análisis…';
+
+  return (
+    <div className="analyzing-wrap fade-up">
+      <h2>Analizando documento</h2>
+      <div className="ana-file">{file.name} · {file.size || '—'}</div>
+      <div className="spinner"/>
+      <div className="prog-head"><span>{label}…</span><span>{pct}%</span></div>
+      <div className="prog-track"><div className="prog-fill" style={{ width: `${pct}%` }}/></div>
+      <p style={{ fontSize: '12px', color: 'var(--muted)', marginBottom: '4px' }}>
+        Esto puede tomar unos segundos. No cierres esta ventana.
+      </p>
+      <div className="step-list">
+        {STEPS.map((s, i) => (
+          <div key={s.id} className={`step-row${i < step ? ' s-done' : i === step ? ' s-current' : ''}`}>
+            <div style={{ flexShrink: 0 }}>
+              {i < step ? <IcoCheck s={18}/> : i === step ? <IcoSpinning/> : <IcoPending/>}
+            </div>
+            <span className="step-txt">{s.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* ── Screen 3 – Results ────────────────────────────────────────────────────── */
+
+const ResultsScreen = ({ file, onReset }) => {
+  const [open, setOpen] = useState(false);
+  const r = MOCK;
+  const verdict = r.score >= 75
+    ? { label: 'Confiable',            cls: 'v-ok'   }
+    : r.score >= 50
+    ? { label: 'Revisión recomendada', cls: 'v-warn' }
+    : { label: 'No confiable',         cls: 'v-fail' };
+
+  return (
+    <div className="results-wrap fade-up">
+      <div className="res-hdr">
+        <div className="res-finfo">
+          <div className="res-ficon">PDF</div>
+          <div>
+            <div className="res-fname">{file.name || r.filename}</div>
+            <div className="res-fsub">{r.pages} páginas · {r.filesize} · Analizado el {r.scanned}</div>
+          </div>
+        </div>
+        <div className="res-btns">
+          <button className="btn btn-ghost" onClick={onReset}><IcoBack/> Nuevo análisis</button>
+          <button className="btn btn-primary"><IcoDownload/> Descargar informe</button>
+        </div>
+      </div>
+
+      <div className="score-alerts">
+        <div className="score-card">
+          <div className="score-lbl">Índice de confianza</div>
+          <ScoreGauge score={r.score}/>
+          <div className={`score-verdict ${verdict.cls}`}>{verdict.label}</div>
+          <div className="score-note">
+            {r.critical.length} inconsistencia{r.critical.length !== 1 ? 's' : ''} crítica{r.critical.length !== 1 ? 's' : ''} detectada{r.critical.length !== 1 ? 's' : ''}. Se recomienda revisión profesional antes de usar este documento.
+          </div>
+        </div>
+
+        <div className="alerts-stack">
+          <div className="alert-group">
+            <div className="ag-hdr">
+              <div className="ag-title"><span className="dot dot-r"/>Alertas críticas</div>
+              <span className="ag-cnt cnt-r">{r.critical.length}</span>
+            </div>
+            <div className="alert-items">
+              {r.critical.map((a, i) => (
+                <div key={i} className="aitem r">
+                  <div className="aitem-ico"><IcoError/></div>
+                  <div><div className="aitem-label">{a.label}</div><div className="aitem-desc">{a.desc}</div></div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="alert-group">
+            <div className="ag-hdr">
+              <div className="ag-title"><span className="dot dot-y"/>Advertencias</div>
+              <span className="ag-cnt cnt-y">{r.warnings.length}</span>
+            </div>
+            <div className="alert-items">
+              {r.warnings.map((a, i) => (
+                <div key={i} className="aitem y">
+                  <div className="aitem-ico"><IcoWarn/></div>
+                  <div><div className="aitem-label">{a.label}</div><div className="aitem-desc">{a.desc}</div></div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="alert-group">
+            <div className="ag-hdr">
+              <div className="ag-title"><span className="dot dot-g"/>Verificaciones correctas</div>
+              <span className="ag-cnt cnt-g">{r.ok.length}</span>
+            </div>
+            <div className="alert-items two-col">
+              {r.ok.map((a, i) => (
+                <div key={i} className="aitem g">
+                  <div className="aitem-ico"><IcoCheck/></div>
+                  <div><div className="aitem-label">{a.label}</div><div className="aitem-desc">{a.desc}</div></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="section">
+        <div className="sec-title">Propiedades del documento</div>
+        <div className="meta-grid">
+          {r.meta.map(m => (
+            <div key={m.k} className="mitem">
+              <div className="mkey">{m.k}</div>
+              <div className="mval">{m.v}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <button className={`coll-btn${open ? ' is-open' : ''}`} onClick={() => setOpen(!open)}>
+        <span>Ver detalles técnicos completos</span>
+        <IcoChevron open={open}/>
+      </button>
+      {open && (
+        <div className="coll-body">
+          <table className="raw-tbl">
+            <thead>
+              <tr><th>Campo</th><th>Valor</th><th>Fuente</th></tr>
+            </thead>
+            <tbody>
+              {r.raw.map(row => (
+                <tr key={row.f}>
+                  <td className="tbl-f">{row.f}</td>
+                  <td className="tbl-v">{row.v || '—'}</td>
+                  <td className="tbl-s">{row.s}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ── App ───────────────────────────────────────────────────────────────────── */
+
+const App = () => {
+  const [screen, setScreen] = useState('upload');
+  const [file,   setFile]   = useState(null);
+
+  const handleStart = useCallback((f) => { setFile(f); setScreen('analyzing'); }, []);
+  const handleDone  = useCallback(() => setScreen('results'), []);
+  const handleReset = useCallback(() => { setFile(null); setScreen('upload'); }, []);
+
+  return (
+    <div className="shell">
+      <Nav onHome={handleReset}/>
+      <main className="main">
+        {screen === 'upload'    && <UploadScreen    onStart={handleStart}/>}
+        {screen === 'analyzing' && <AnalyzingScreen file={file} onDone={handleDone}/>}
+        {screen === 'results'   && <ResultsScreen   file={file} onReset={handleReset}/>}
+      </main>
+      <footer className="footer">
+        <span>© 2025 DocVerify — Verificación forense de documentos</span>
+        <span>
+          <a href="#" onClick={e => e.preventDefault()}>Privacidad</a>
+          <span className="fsep">·</span>
+          <a href="#" onClick={e => e.preventDefault()}>Términos de uso</a>
+          <span className="fsep">·</span>
+          <a href="#" onClick={e => e.preventDefault()}>Soporte</a>
+        </span>
+      </footer>
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

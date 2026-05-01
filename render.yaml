@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: docverify-api
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://tu-app.vercel.app
+      - key: FLASK_ENV
+        value: production

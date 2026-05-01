@@ -1,0 +1,17 @@
+# Entorno
+backend/.env
+frontend/.env
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+.DS_Store

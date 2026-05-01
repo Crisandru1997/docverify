@@ -1,0 +1,8 @@
+flask
+flask-cors
+PyMuPDF
+python-docx
+Pillow
+supabase
+python-dotenv
+gunicorn
