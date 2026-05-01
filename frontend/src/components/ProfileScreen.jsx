@@ -47,7 +47,7 @@ export default function ProfileScreen({ onBack }) {
 
       <div className="profile-card">
         {avatar
-          ? <img src={avatar} alt={name} className="profile-avatar" referrerPolicy="no-referrer" />
+          ? <img src={avatar} alt={name} className="profile-avatar" />
           : <div className="profile-avatar-init">{name?.[0]?.toUpperCase()}</div>
         }
         <div className="profile-info">

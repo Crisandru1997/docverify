@@ -18,7 +18,7 @@ export default function Nav({ onHome, onProfile }) {
           <>
             <button className="nav-btn nav-user-btn" onClick={onProfile}>
               {avatar
-                ? <img src={avatar} alt={name} className="nav-avatar" referrerPolicy="no-referrer" />
+                ? <img src={avatar} alt={name} className="nav-avatar" />
                 : <span className="nav-avatar-init">{name?.[0]?.toUpperCase()}</span>
               }
               <span className="nav-user-name">{name}</span>
