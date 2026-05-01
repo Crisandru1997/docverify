@@ -540,7 +540,7 @@ body {
 .plans-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
 }
-@media (max-width: 600px) { .plans-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .plans-grid { grid-template-columns: 1fr; } }
 
 .plan-card {
   background: var(--surface); border: 1px solid var(--border);
@@ -617,3 +617,108 @@ body {
   font-size: 13px; color: var(--fg-2); line-height: 1.55;
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
 }
+
+/* ── Legal pages (Privacidad / Términos) ─────────── */
+.legal-wrap {
+  max-width: 720px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 32px;
+}
+.legal-header { text-align: center; }
+.legal-header h1 {
+  font-size: clamp(24px, 4vw, 36px); font-weight: 700;
+  letter-spacing: -0.03em; margin-top: 12px; margin-bottom: 8px;
+}
+.legal-date { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+.legal-body { display: flex; flex-direction: column; gap: 0; }
+.legal-section {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+.legal-section:last-child { border-bottom: none; }
+.legal-section h2 {
+  font-size: 15px; font-weight: 700; margin-bottom: 12px;
+  color: var(--fg); letter-spacing: -0.01em;
+}
+.legal-section p {
+  font-size: 14px; color: var(--fg-2); line-height: 1.75; margin-bottom: 10px;
+}
+.legal-section p:last-child { margin-bottom: 0; }
+.legal-section a { color: var(--accent); text-decoration: none; }
+.legal-section a:hover { text-decoration: underline; }
+.legal-list {
+  list-style: none; display: flex; flex-direction: column; gap: 8px;
+  margin: 10px 0;
+}
+.legal-list li {
+  font-size: 14px; color: var(--fg-2); line-height: 1.65;
+  padding-left: 16px; position: relative;
+}
+.legal-list li::before {
+  content: '·'; position: absolute; left: 0; color: var(--accent);
+  font-weight: 700;
+}
+.legal-list li strong { color: var(--fg); }
+
+/* ── Support page ────────────────────────────────── */
+.support-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  align-items: start;
+}
+@media (max-width: 700px) { .support-grid { grid-template-columns: 1fr; } }
+
+.support-section-title {
+  font-size: 16px; font-weight: 700; letter-spacing: -0.01em;
+  margin-bottom: 16px; color: var(--fg);
+}
+
+/* ── FAQ accordion ───────────────────────────────── */
+.faq-list { display: flex; flex-direction: column; gap: 4px; }
+.faq-item {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r); overflow: hidden;
+  transition: border-color 0.15s;
+}
+.faq-item--open { border-color: var(--accent-bdr); }
+.faq-q {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 14px 16px;
+  background: none; border: none; cursor: pointer; text-align: left;
+  font-family: var(--font); font-size: 13px; font-weight: 500; color: var(--fg);
+  transition: background 0.15s;
+}
+.faq-q:hover { background: var(--surface-2); }
+.faq-a {
+  font-size: 13px; color: var(--fg-2); line-height: 1.7;
+  padding: 0 16px 14px; margin: 0;
+}
+
+/* ── Contact form ────────────────────────────────── */
+.contact-form { display: flex; flex-direction: column; gap: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 12px; font-weight: 600; color: var(--fg-2); letter-spacing: 0.02em; }
+.form-req { color: var(--danger); }
+.form-input {
+  background: var(--surface); border: 1px solid var(--border-2);
+  border-radius: var(--r); padding: 10px 12px;
+  font-size: 14px; color: var(--fg); font-family: var(--font);
+  transition: border-color 0.15s, box-shadow 0.15s;
+  width: 100%; outline: none;
+}
+.form-input::placeholder { color: var(--muted); }
+.form-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+.form-textarea { resize: vertical; min-height: 120px; }
+.form-hint { font-size: 11px; color: var(--muted); align-self: flex-end; margin-top: -2px; }
+
+.contact-success {
+  background: var(--success-bg); border: 1px solid oklch(68% 0.18 145 / 0.30);
+  border-radius: var(--r-lg); padding: 32px 24px;
+  text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  color: var(--success);
+}
+.contact-success p { color: var(--fg-2); }

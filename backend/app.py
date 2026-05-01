@@ -1,9 +1,12 @@
 import os
 import re
+import smtplib
 import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -617,6 +620,48 @@ def flow_webhook():
     except Exception:
         app.logger.exception("flow webhook error")
     return "", 200
+
+
+@app.route("/support/contact", methods=["POST"])
+@limiter.limit("5 per hour")
+def support_contact():
+    data    = request.get_json(silent=True) or {}
+    name    = str(data.get("name",    "")).strip()[:100]
+    email   = str(data.get("email",   "")).strip()[:200]
+    subject = str(data.get("subject", "")).strip()[:200]
+    message = str(data.get("message", "")).strip()[:2000]
+
+    if not name or not email or not message:
+        return jsonify({"error": "Nombre, email y mensaje son requeridos"}), 400
+
+    # Guardar en Supabase
+    try:
+        supabase_client.table("contact_messages").insert({
+            "name": name, "email": email, "subject": subject, "message": message,
+        }).execute()
+    except Exception:
+        app.logger.exception("contact_messages insert failed")
+
+    # Enviar email si SMTP está configurado
+    smtp_user     = os.environ.get("SMTP_USER", "")
+    smtp_pass     = os.environ.get("SMTP_PASS", "")
+    contact_email = os.environ.get("CONTACT_EMAIL", "crisandru2025@gmail.com")
+
+    if smtp_user and smtp_pass:
+        try:
+            msg = MIMEMultipart("alternative")
+            msg["From"]    = smtp_user
+            msg["To"]      = contact_email
+            msg["Subject"] = f"[DocVerify Soporte] {subject or 'Consulta sin asunto'}"
+            body = f"De: {name} <{email}>\n\n{message}"
+            msg.attach(MIMEText(body, "plain", "utf-8"))
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
+                server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+        except Exception:
+            app.logger.exception("support email send failed")
+
+    return jsonify({"ok": True})
 
 
 @app.route("/healthz", methods=["GET"])

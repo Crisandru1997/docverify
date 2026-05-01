@@ -10,6 +10,9 @@ import ProfileScreen from './components/ProfileScreen';
 import PlansScreen from './components/PlansScreen';
 import AnonLimitScreen from './components/AnonLimitScreen';
 import LoginScreen from './components/LoginScreen';
+import PrivacyScreen from './components/PrivacyScreen';
+import TermsScreen from './components/TermsScreen';
+import SupportScreen from './components/SupportScreen';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -128,19 +131,22 @@ function AppShell() {
             <Route path="/"       element={<HomeRoute />} />
             <Route path="/perfil" element={user ? <ProfileScreen /> : <Navigate to="/login" replace />} />
             <Route path="/planes" element={<PlansScreen />} />
-            <Route path="/login"  element={user ? <Navigate to="/perfil" replace /> : <LoginScreen />} />
-            <Route path="*"       element={<Navigate to="/" replace />} />
+            <Route path="/login"      element={user ? <Navigate to="/perfil" replace /> : <LoginScreen />} />
+            <Route path="/privacidad" element={<PrivacyScreen />} />
+            <Route path="/terminos"   element={<TermsScreen />} />
+            <Route path="/soporte"    element={<SupportScreen />} />
+            <Route path="*"           element={<Navigate to="/" replace />} />
           </Routes>
         )}
       </main>
       <footer className="footer">
         <span>© 2025 DocVerify — Verificación forense de documentos</span>
         <span>
-          <a href="#" onClick={e => e.preventDefault()}>Privacidad</a>
+          <a href="/privacidad" onClick={e => { e.preventDefault(); navigate('/privacidad'); }}>Privacidad</a>
           <span className="fsep">·</span>
-          <a href="#" onClick={e => e.preventDefault()}>Términos de uso</a>
+          <a href="/terminos" onClick={e => { e.preventDefault(); navigate('/terminos'); }}>Términos de uso</a>
           <span className="fsep">·</span>
-          <a href="#" onClick={e => e.preventDefault()}>Soporte</a>
+          <a href="/soporte" onClick={e => { e.preventDefault(); navigate('/soporte'); }}>Soporte</a>
         </span>
       </footer>
     </div>
