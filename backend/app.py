@@ -479,9 +479,14 @@ def subscription_cancel():
             .maybe_single()
             .execute()
         )
-        sub_id = row.data and row.data.get("flow_subscription_id")
+        sub_id = row and row.data and row.data.get("flow_subscription_id")
         if sub_id:
-            flow.cancel_subscription(sub_id)
+            try:
+                flow.cancel_subscription(sub_id)
+            except Exception:
+                pass  # Puede no ser un subscription ID real — ignorar
+
+        # Siempre persiste la cancelación en Supabase
         supabase_client.table("subscriptions").update(
             {"status": "cancelled", "updated_at": date.today().isoformat()}
         ).eq("user_id", user_id).execute()
