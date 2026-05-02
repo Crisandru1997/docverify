@@ -138,10 +138,11 @@ export default function ProfileScreen() {
   const meta      = user.user_metadata ?? {};
   const name      = meta.full_name || meta.name || user.email;
   const avatar    = meta.avatar_url || meta.picture;
-  const isPro     = !subLoading && subInfo?.plan === 'pro' && subInfo?.status === 'active';
+  const isPro     = !subLoading && subInfo?.plan === 'pro'     && subInfo?.status === 'active';
+  const isEmpresa = !subLoading && subInfo?.plan === 'empresa' && subInfo?.status === 'active';
   const isExpired = !subLoading && subInfo?.status === 'expired';
   const pct       = usage !== null ? Math.min(100, Math.round((usage / MONTHLY_LIMIT) * 100)) : 0;
-  const atLimit   = !isPro && usage >= MONTHLY_LIMIT;
+  const atLimit   = !isPro && !isEmpresa && usage >= MONTHLY_LIMIT;
   const resetDate = nextResetDate();
 
   const barColor = atLimit
@@ -172,9 +173,11 @@ export default function ProfileScreen() {
           <div className="profile-email">{user.email}</div>
           {subLoading
             ? <span className="plan-badge-loading" style={{ marginTop: '8px' }} />
-            : isPro
-              ? <span className="plan-badge plan-badge--pro" style={{ marginTop: '8px', display: 'inline-flex' }}>✦ Plan Pro</span>
-              : <span className="nav-pill" style={{ marginTop: '8px' }}>Plan Gratuito</span>
+            : isEmpresa
+              ? <span className="plan-badge plan-badge--empresa" style={{ marginTop: '8px', display: 'inline-flex' }}>✦ Plan Empresa</span>
+              : isPro
+                ? <span className="plan-badge plan-badge--pro" style={{ marginTop: '8px', display: 'inline-flex' }}>✦ Plan Pro</span>
+                : <span className="nav-pill" style={{ marginTop: '8px' }}>Plan Gratuito</span>
           }
         </div>
       </div>
@@ -190,6 +193,27 @@ export default function ProfileScreen() {
             <div className="usage-card">
               <div className="skeleton-line" style={{ width: '60%', height: '14px', marginBottom: '10px' }} />
               <div className="skeleton-line" style={{ width: '40%', height: '11px' }} />
+            </div>
+          )}
+
+          {/* Plan Empresa activo */}
+          {!subLoading && isEmpresa && (
+            <div className="usage-card">
+              <div className="usage-head">
+                <span className="usage-label">✦ Plan Empresa activo</span>
+                <span className="usage-count">Ilimitado</span>
+              </div>
+              {subInfo?.current_period_end && (
+                <p className="usage-reset">Vence el {fmtDate(subInfo.current_period_end)}</p>
+              )}
+              <button
+                className="btn btn-ghost"
+                onClick={handleCancel}
+                disabled={cancelling}
+                style={{ marginTop: '12px', fontSize: '12px', color: 'var(--danger)', borderColor: 'var(--danger)' }}
+              >
+                {cancelling ? 'Cancelando…' : 'Cancelar suscripción'}
+              </button>
             </div>
           )}
 
@@ -250,7 +274,7 @@ export default function ProfileScreen() {
           )}
 
           {/* Uso mensual — solo Free */}
-          {!subLoading && !isPro && (
+          {!subLoading && !isPro && !isEmpresa && (
             <div className="usage-card">
               <div className="usage-head">
                 <span className="usage-label">Análisis este mes</span>

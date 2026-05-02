@@ -10,16 +10,25 @@ const FREE_FEATURES = [
   '20 análisis de documentos por mes',
   'Detección de manipulación digital',
   'Análisis de metadatos y EXIF',
-  'Informe descargable en .txt',
+  'Informe descargable en PDF',
   'Historial guardado en tu cuenta',
 ];
 
 const PRO_FEATURES = [
   'Análisis ilimitados sin restricciones',
+  'Comparación entre versiones de documentos',
+  'Detección de fraude con IA (Veryfi)',
   'Todo lo del plan gratuito incluido',
-  'Detección de IA (Veryfi)',
   'Soporte prioritario',
-  'Acceso anticipado a nuevas funciones',
+];
+
+const EMPRESA_FEATURES = [
+  'Todo lo del plan Pro incluido',
+  'Hasta 5 usuarios con la misma cuenta',
+  'Análisis ilimitados para todos los usuarios',
+  'Informes PDF con logo de la empresa',
+  'Historial de análisis por usuario',
+  'Soporte prioritario por email',
 ];
 
 export default function PlansScreen() {
@@ -45,7 +54,9 @@ export default function PlansScreen() {
     });
   }, [user]);
 
-  const isPro = subInfo?.plan === 'pro' && subInfo?.status === 'active';
+  const isPro     = subInfo?.plan === 'pro'     && subInfo?.status === 'active';
+  const isEmpresa = subInfo?.plan === 'empresa' && subInfo?.status === 'active';
+  const isActive  = isPro || isEmpresa;
 
   const handleSubscribe = async () => {
     if (!user) { navigate('/login'); return; }
@@ -68,7 +79,7 @@ export default function PlansScreen() {
   };
 
   return (
-    <div className="plans-wrap fade-up">
+    <div className="plans-wrap plans-wrap--wide fade-up">
       <button className="btn btn-ghost" onClick={() => navigate(-1)} style={{ alignSelf: 'flex-start' }}>
         <IcoBack /> Volver
       </button>
@@ -78,10 +89,11 @@ export default function PlansScreen() {
         <p className="plans-sub">Empieza gratis. Actualiza cuando lo necesites.</p>
       </div>
 
-      <div className="plans-grid">
+      <div className="plans-grid plans-grid--three">
+
         {/* Plan Gratuito */}
-        <div className={`plan-card${!subLoading && !isPro ? ' plan-card--current' : ''}`}>
-          {!subLoading && !isPro && (
+        <div className={`plan-card${!subLoading && !isActive ? ' plan-card--current' : ''}`}>
+          {!subLoading && !isActive && (
             <span className="plan-badge plan-badge--current">Tu plan actual</span>
           )}
           <div className="plan-name">Gratuito</div>
@@ -95,7 +107,7 @@ export default function PlansScreen() {
             ))}
           </ul>
           <button className="btn btn-ghost plan-btn" disabled>
-            {!subLoading && isPro ? 'Plan anterior' : 'Plan actual'}
+            {!subLoading && isActive ? 'Plan anterior' : 'Plan actual'}
           </button>
         </div>
 
@@ -132,6 +144,40 @@ export default function PlansScreen() {
             </button>
           )}
         </div>
+
+        {/* Plan Empresa */}
+        <div className={`plan-card plan-card--empresa${!subLoading && isEmpresa ? ' plan-card--current' : ''}`}>
+          {!subLoading && (
+            <span className="plan-badge plan-badge--empresa">
+              {isEmpresa ? 'Tu plan actual' : 'Empresas'}
+            </span>
+          )}
+          <div className="plan-name">Empresa</div>
+          <div className="plan-price">
+            <span className="plan-amount">$49.990</span>
+            <span className="plan-period"> CLP / mes</span>
+          </div>
+          <ul className="plan-features">
+            {EMPRESA_FEATURES.map(f => (
+              <li key={f}><span className="pf-check pf-check--empresa">✓</span>{f}</li>
+            ))}
+          </ul>
+          {subLoading ? (
+            <button className="btn btn-ghost plan-btn" disabled>
+              <span className="plan-btn-spinner" aria-hidden="true" />
+            </button>
+          ) : isEmpresa ? (
+            <button className="btn btn-ghost plan-btn" disabled>Activo</button>
+          ) : (
+            <button
+              className="btn btn-ghost plan-btn"
+              onClick={() => navigate('/soporte')}
+            >
+              Contactar para activar →
+            </button>
+          )}
+        </div>
+
       </div>
 
       {error && (
