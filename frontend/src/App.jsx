@@ -134,7 +134,10 @@ function HomeRoute() {
 function AppShell() {
   const { user, session } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [confirming, setConfirming] = useState(false);
+
+  const isPublicLanding = !user && location.pathname === '/';
 
   useEffect(() => {
     const params  = new URLSearchParams(window.location.search);
@@ -173,7 +176,7 @@ function AppShell() {
   return (
     <div className="shell">
       <Nav />
-      <main className="main">
+      <main className={`main${isPublicLanding ? ' main--landing' : ''}`}>
         {confirming ? (
           <div className="login-wrap fade-up">
             <div className="spinner" />
