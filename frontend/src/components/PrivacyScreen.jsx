@@ -19,7 +19,7 @@ export default function PrivacyScreen() {
 
         <section className="legal-section">
           <h2>1. Responsable del tratamiento</h2>
-          <p>DocVerify es un servicio desarrollado y operado por <strong>CristianDev</strong> (en adelante, "nosotros" o "DocVerify"), contacto: <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>.</p>
+          <p>DocVerify es un servicio desarrollado y operado por <strong>CristianDev</strong> (en adelante, "nosotros" o "DocVerify"), contacto: <a href="mailto:contacto@cristiandev.cl">contacto@cristiandev.cl</a>.</p>
           <p>Al usar DocVerify aceptas el tratamiento de tus datos personales conforme a esta Política de Privacidad y a la legislación chilena vigente, en particular la Ley N° 19.628 sobre Protección de la Vida Privada.</p>
         </section>
 
@@ -83,7 +83,7 @@ export default function PrivacyScreen() {
             <li><strong>Eliminación:</strong> Solicitar la eliminación de tu cuenta y todos los datos asociados.</li>
             <li><strong>Portabilidad:</strong> Solicitar una copia de tus datos en formato legible.</li>
           </ul>
-          <p>Para ejercer cualquiera de estos derechos escríbenos a <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>. Responderemos en un plazo máximo de 30 días.</p>
+          <p>Para ejercer cualquiera de estos derechos escríbenos a <a href="mailto:contacto@cristiandev.cl">contacto@cristiandev.cl</a>. Responderemos en un plazo máximo de 30 días.</p>
         </section>
 
         <section className="legal-section">
@@ -99,7 +99,7 @@ export default function PrivacyScreen() {
         <section className="legal-section">
           <h2>10. Contacto</h2>
           <p>Cualquier consulta sobre esta política o el tratamiento de tus datos puedes dirigirla a:</p>
-          <p><a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a></p>
+          <p><a href="mailto:contacto@cristiandev.cl">contacto@cristiandev.cl</a></p>
         </section>
 
       </div>

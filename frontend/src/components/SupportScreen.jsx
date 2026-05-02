@@ -124,7 +124,7 @@ export default function SupportScreen() {
               <span style={{ fontSize: '28px' }}>✓</span>
               <p style={{ fontWeight: 600, marginBottom: '6px' }}>¡Mensaje enviado!</p>
               <p style={{ fontSize: '13px', color: 'var(--muted)' }}>
-                Nos pondremos en contacto en <strong>crisandru2025@gmail.com</strong> en un plazo de 24–48 horas hábiles.
+                Nos pondremos en contacto en <strong>contacto@cristiandev.cl</strong> en un plazo de 24–48 horas hábiles.
               </p>
               <button className="btn btn-ghost" onClick={() => setSent(false)} style={{ marginTop: '16px', fontSize: '13px' }}>
                 Enviar otro mensaje
@@ -203,8 +203,8 @@ export default function SupportScreen() {
 
               <p style={{ fontSize: '11px', color: 'var(--muted)', textAlign: 'center' }}>
                 También puedes escribirnos directamente a{' '}
-                <a href="mailto:crisandru2025@gmail.com" style={{ color: 'var(--accent)' }}>
-                  crisandru2025@gmail.com
+                <a href="mailto:contacto@cristiandev.cl" style={{ color: 'var(--accent)' }}>
+                  contacto@cristiandev.cl
                 </a>
               </p>
             </form>

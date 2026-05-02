@@ -63,7 +63,7 @@ export default function TermsScreen() {
         <section className="legal-section">
           <h2>7. Cancelación y reembolsos</h2>
           <p>Puedes cancelar tu suscripción Pro en cualquier momento desde tu perfil. Al cancelar, mantendrás acceso al Plan Pro hasta el vencimiento del período ya pagado. No se emiten reembolsos proporcionales por los días no utilizados.</p>
-          <p>Excepcionalmente, se podrá evaluar un reembolso en caso de error técnico comprobable de nuestra parte que haya impedido el uso del servicio durante un período significativo del período pagado. Para solicitarlo, contáctanos en <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a> dentro de los 7 días siguientes al cobro.</p>
+          <p>Excepcionalmente, se podrá evaluar un reembolso en caso de error técnico comprobable de nuestra parte que haya impedido el uso del servicio durante un período significativo del período pagado. Para solicitarlo, contáctanos en <a href="mailto:contacto@cristiandev.cl">contacto@cristiandev.cl</a> dentro de los 7 días siguientes al cobro.</p>
         </section>
 
         <section className="legal-section">
@@ -92,7 +92,7 @@ export default function TermsScreen() {
         <section className="legal-section">
           <h2>12. Contacto</h2>
           <p>Para consultas sobre estos términos, contáctanos en:</p>
-          <p><a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a></p>
+          <p><a href="mailto:contacto@cristiandev.cl">contacto@cristiandev.cl</a></p>
         </section>
 
       </div>

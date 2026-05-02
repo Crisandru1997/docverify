@@ -645,7 +645,7 @@ def support_contact():
     # Enviar email si SMTP está configurado
     smtp_user     = os.environ.get("SMTP_USER", "")
     smtp_pass     = os.environ.get("SMTP_PASS", "")
-    contact_email = os.environ.get("CONTACT_EMAIL", "crisandru2025@gmail.com")
+    contact_email = os.environ.get("CONTACT_EMAIL", "contacto@cristiandev.cl")
 
     if smtp_user and smtp_pass:
         try:
