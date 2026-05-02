@@ -63,10 +63,13 @@ function HeroMockup() {
 function FloatingBg() {
   return (
     <div className="l-float-bg" aria-hidden="true">
-      <div className="l-float-dots" />
+      <div className="l-float-grid" />
+      <div className="l-float-grid-sm" />
       <div className="l-float-blob l-float-blob--1" />
       <div className="l-float-blob l-float-blob--2" />
       <div className="l-float-blob l-float-blob--3" />
+      <div className="l-float-blob l-float-blob--4" />
+      <div className="l-float-blob l-float-blob--5" />
     </div>
   );
 }
