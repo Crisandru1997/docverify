@@ -13,6 +13,7 @@ import LoginScreen from './components/LoginScreen';
 import PrivacyScreen from './components/PrivacyScreen';
 import TermsScreen from './components/TermsScreen';
 import SupportScreen from './components/SupportScreen';
+import LandingPage from './components/LandingPage';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -128,7 +129,8 @@ function AppShell() {
           </div>
         ) : (
           <Routes>
-            <Route path="/"       element={<HomeRoute />} />
+            <Route path="/"       element={user ? <HomeRoute /> : <LandingPage />} />
+            <Route path="/app"    element={<HomeRoute />} />
             <Route path="/perfil" element={user ? <ProfileScreen /> : <Navigate to="/login" replace />} />
             <Route path="/planes" element={<PlansScreen />} />
             <Route path="/login"      element={user ? <Navigate to="/perfil" replace /> : <LoginScreen />} />
@@ -140,7 +142,13 @@ function AppShell() {
         )}
       </main>
       <footer className="footer">
-        <span>© 2025 CristianDev · DocVerify</span>
+        <span>
+          © 2025{' '}
+          <a href="https://cristiandev.cl" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>
+            CristianDev
+          </a>
+          {' '}· DocVerify
+        </span>
         <span>
           <a href="/privacidad" onClick={e => { e.preventDefault(); navigate('/privacidad'); }}>Privacidad</a>
           <span className="fsep">·</span>
