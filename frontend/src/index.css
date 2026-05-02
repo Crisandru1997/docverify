@@ -74,7 +74,7 @@ body {
 }
 
 /* ── Main ────────────────────────────────────── */
-.main { flex: 1; padding: 52px 24px; width: 100%; max-width: 1160px; margin: 0 auto; }
+.main { flex: 1; padding: 44px 32px; width: 100%; max-width: 1480px; margin: 0 auto; }
 
 .main--landing {
   max-width: none;
@@ -108,7 +108,7 @@ body {
 }
 
 /* ── Upload ──────────────────────────────────── */
-.upload-wrap { max-width: 640px; margin: 0 auto; }
+.upload-wrap { max-width: 860px; margin: 0 auto; }
 .upload-hdr { text-align: center; margin-bottom: 40px; }
 .eyebrow {
   font-family: var(--mono); font-size: 11px; font-weight: 500;
@@ -220,7 +220,7 @@ body {
 .error-wrap p { font-size: 14px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
 
 /* ── Results ─────────────────────────────────── */
-.results-wrap { max-width: 1100px; margin: 0 auto; }
+.results-wrap { max-width: 1360px; margin: 0 auto; }
 .res-hdr { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
 .res-finfo { display: flex; align-items: center; gap: 15px; }
 .res-ficon {
@@ -383,7 +383,7 @@ body {
 
 /* ── Profile ─────────────────────────────────────── */
 .profile-wrap {
-  max-width: 860px; margin: 0 auto;
+  max-width: 1240px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 16px;
 }
 .profile-layout {
@@ -561,7 +561,7 @@ body {
 
 /* ── Plans screen ────────────────────────────────── */
 .plans-wrap {
-  max-width: 760px; margin: 0 auto;
+  max-width: 1160px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 24px;
 }
 .plans-hdr    { text-align: center; }
@@ -659,7 +659,7 @@ body {
 
 /* ── Legal pages (Privacidad / Términos) ─────────── */
 .legal-wrap {
-  max-width: 720px; margin: 0 auto;
+  max-width: 1180px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 32px;
 }
 .legal-header { text-align: center; }
@@ -1260,7 +1260,7 @@ body {
    Compare upload screen
    ══════════════════════════════════════════════════ */
 .cmp-upload-wrap {
-  max-width: 760px; margin: 0 auto;
+  max-width: 1160px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 24px;
 }
 .cmp-upload-hdr { text-align: center; }
@@ -1337,7 +1337,7 @@ body {
    Compare results screen
    ══════════════════════════════════════════════════ */
 .cmp-results-wrap {
-  max-width: 760px; margin: 0 auto;
+  max-width: 1160px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 20px;
 }
 .cmp-res-hdr { display: flex; flex-direction: column; gap: 14px; }
