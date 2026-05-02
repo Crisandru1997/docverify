@@ -1,16 +1,49 @@
 import { IcoBack, IcoCheck, IcoWarn, IcoError } from './Icons';
 
-function VerdictBanner({ verdict, label }) {
+function VerdictBanner({ verdict, label, context }) {
   const map = {
-    none:        { cls: 'cmp-verdict--ok',   icon: <IcoCheck s={20} />,  title: label },
-    minor:       { cls: 'cmp-verdict--warn', icon: <IcoWarn  s={20} />,  title: label },
-    significant: { cls: 'cmp-verdict--crit', icon: <IcoError s={20} />,  title: label },
+    none:        { cls: 'cmp-verdict--ok',   icon: <IcoCheck s={20} /> },
+    minor:       { cls: 'cmp-verdict--warn', icon: <IcoWarn  s={20} /> },
+    significant: { cls: 'cmp-verdict--crit', icon: <IcoError s={20} /> },
   };
-  const { cls, icon, title } = map[verdict] ?? map.minor;
+  const { cls, icon } = map[verdict] ?? map.minor;
   return (
     <div className={`cmp-verdict ${cls}`}>
-      {icon}
-      <span>{title}</span>
+      <div className="cmp-verdict-top">
+        {icon}
+        <span className="cmp-verdict-label">{label}</span>
+      </div>
+      {context && <p className="cmp-verdict-context">{context}</p>}
+    </div>
+  );
+}
+
+function SimilarityHero({ ratio }) {
+  const pct   = Math.round(ratio * 100);
+  const color = pct >= 95 ? 'var(--success)' : pct >= 80 ? 'var(--warning)' : 'var(--danger)';
+  const desc  = pct === 100
+    ? 'El contenido es exactamente el mismo'
+    : pct >= 95
+      ? 'El contenido es casi idéntico'
+      : pct >= 80
+        ? 'Hay diferencias menores en el contenido'
+        : 'El contenido cambió de forma significativa';
+
+  return (
+    <div className="cmp-sim-hero">
+      <div className="cmp-sim-hero-left">
+        <span className="cmp-sim-hero-num" style={{ color }}>{pct}%</span>
+        <span className="cmp-sim-hero-label">similitud de contenido</span>
+      </div>
+      <div className="cmp-sim-hero-right">
+        <p className="cmp-sim-hero-desc">{desc}</p>
+        <div className="prog-track" style={{ marginTop: '6px' }}>
+          <div
+            className="prog-fill"
+            style={{ width: `${pct}%`, background: color, transition: 'width 0.8s ease' }}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -21,24 +54,33 @@ function ChangeIcon({ type }) {
   return <IcoCheck s={14} />;
 }
 
-function SimilarityBar({ ratio }) {
-  const pct = Math.round(ratio * 100);
-  const color = pct >= 95 ? 'var(--success)' : pct >= 80 ? 'var(--warning)' : 'var(--danger)';
+function ChangeItem({ c, colorCls }) {
+  const hasValues = c.v1 !== undefined && c.v2 !== undefined;
   return (
-    <div className="cmp-sim-wrap">
-      <div className="cmp-sim-label">
-        <span>Similitud de contenido</span>
-        <span style={{ color, fontWeight: 700, fontFamily: 'var(--mono)' }}>{pct}%</span>
+    <div className={`cmp-change-item ${colorCls}`}>
+      <div className="cmp-change-head">
+        <ChangeIcon type={c.type} />
+        <strong className="cmp-change-field">{c.field}</strong>
       </div>
-      <div className="prog-track" style={{ marginTop: '6px' }}>
-        <div className="prog-fill" style={{ width: `${pct}%`, background: color, transition: 'width 0.8s ease' }} />
-      </div>
+      {hasValues && (
+        <div className="cmp-change-values">
+          <div className="cmp-val"><span className="cmp-val-tag">V1</span><span>{c.v1}</span></div>
+          <div className="cmp-val-arrow">→</div>
+          <div className="cmp-val"><span className="cmp-val-tag cmp-val-tag--right">V2</span><span>{c.v2}</span></div>
+        </div>
+      )}
+      {c.desc && <p className="cmp-change-desc">{c.desc}</p>}
+      {c.human_desc && <p className="aitem-human">{c.human_desc}</p>}
     </div>
   );
 }
 
 export default function CompareResultsScreen({ comparison, onReset }) {
-  const { verdict, verdict_label, changes, metadata_diff, text_similarity, file1, file2 } = comparison;
+  const {
+    verdict, verdict_label, verdict_context,
+    changes, metadata_diff,
+    text_similarity, file1, file2,
+  } = comparison;
 
   const critical = changes.filter(c => c.type === 'critical');
   const warnings = changes.filter(c => c.type === 'warning');
@@ -46,13 +88,17 @@ export default function CompareResultsScreen({ comparison, onReset }) {
 
   return (
     <div className="cmp-results-wrap fade-up">
-      {/* Cabecera */}
-      <div className="cmp-res-hdr">
-        <button className="btn btn-ghost" onClick={onReset} style={{ alignSelf: 'flex-start' }}>
-          <IcoBack /> Nueva comparación
-        </button>
-        <VerdictBanner verdict={verdict} label={verdict_label} />
-      </div>
+
+      {/* Botón volver */}
+      <button className="btn btn-ghost" onClick={onReset} style={{ alignSelf: 'flex-start' }}>
+        <IcoBack /> Nueva comparación
+      </button>
+
+      {/* Veredicto + contexto en lenguaje humano */}
+      <VerdictBanner verdict={verdict} label={verdict_label} context={verdict_context} />
+
+      {/* Similitud — elemento más visible */}
+      <SimilarityHero ratio={text_similarity} />
 
       {/* Archivos comparados */}
       <div className="cmp-files-row">
@@ -71,66 +117,37 @@ export default function CompareResultsScreen({ comparison, onReset }) {
         </div>
       </div>
 
-      {/* Barra de similitud de texto */}
-      <SimilarityBar ratio={text_similarity} />
-
-      {/* Cambios detectados */}
+      {/* Alertas críticas */}
       {critical.length > 0 && (
         <section className="cmp-section">
           <h2 className="cmp-section-title cmp-section-title--crit">Alertas críticas</h2>
           <div className="cmp-change-list">
             {critical.map((c, i) => (
-              <div key={i} className="cmp-change-item cmp-change-item--crit">
-                <div className="cmp-change-head">
-                  <ChangeIcon type="critical" />
-                  <strong className="cmp-change-field">{c.field}</strong>
-                </div>
-                <div className="cmp-change-values">
-                  <div className="cmp-val"><span className="cmp-val-tag">V1</span><span>{c.v1}</span></div>
-                  <div className="cmp-val-arrow">→</div>
-                  <div className="cmp-val"><span className="cmp-val-tag cmp-val-tag--right">V2</span><span>{c.v2}</span></div>
-                </div>
-                <p className="cmp-change-desc">{c.desc}</p>
-              </div>
+              <ChangeItem key={i} c={c} colorCls="cmp-change-item--crit" />
             ))}
           </div>
         </section>
       )}
 
+      {/* Advertencias */}
       {warnings.length > 0 && (
         <section className="cmp-section">
           <h2 className="cmp-section-title cmp-section-title--warn">Advertencias</h2>
           <div className="cmp-change-list">
             {warnings.map((c, i) => (
-              <div key={i} className="cmp-change-item cmp-change-item--warn">
-                <div className="cmp-change-head">
-                  <ChangeIcon type="warning" />
-                  <strong className="cmp-change-field">{c.field}</strong>
-                </div>
-                <div className="cmp-change-values">
-                  <div className="cmp-val"><span className="cmp-val-tag">V1</span><span>{c.v1}</span></div>
-                  <div className="cmp-val-arrow">→</div>
-                  <div className="cmp-val"><span className="cmp-val-tag cmp-val-tag--right">V2</span><span>{c.v2}</span></div>
-                </div>
-                <p className="cmp-change-desc">{c.desc}</p>
-              </div>
+              <ChangeItem key={i} c={c} colorCls="cmp-change-item--warn" />
             ))}
           </div>
         </section>
       )}
 
+      {/* Sin cambios */}
       {ok.length > 0 && (
         <section className="cmp-section">
           <h2 className="cmp-section-title cmp-section-title--ok">Sin cambios</h2>
           <div className="cmp-change-list">
             {ok.map((c, i) => (
-              <div key={i} className="cmp-change-item cmp-change-item--ok">
-                <div className="cmp-change-head">
-                  <ChangeIcon type="ok" />
-                  <strong className="cmp-change-field">{c.field}</strong>
-                </div>
-                <p className="cmp-change-desc">{c.desc}</p>
-              </div>
+              <ChangeItem key={i} c={c} colorCls="cmp-change-item--ok" />
             ))}
           </div>
         </section>
@@ -156,6 +173,7 @@ export default function CompareResultsScreen({ comparison, onReset }) {
           </div>
         </section>
       )}
+
     </div>
   );
 }
