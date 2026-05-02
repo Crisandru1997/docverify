@@ -9,16 +9,17 @@ Tres señales de manipulación implementadas con PyMuPDF:
     "PDF glyph positioning forensics font mixing detection".
 
   Señal 2 — Texto invisible o semioculto
-    Busca texto con render mode 3 (vía page.get_texttrace()), color blanco
-    sobre fondo blanco, texto fuera de los límites visibles de la página,
-    y fuentes con tamaño casi cero.
+    Detecta texto con render mode 3 (explícitamente invisible vía get_texttrace()),
+    texto cuyas coordenadas están completamente fuera de la página visible,
+    y fuentes con tamaño casi cero. El color blanco por sí solo NO se marca
+    como sospechoso (encabezados de tabla, watermarks y diseños con fondo oscuro
+    son casos legítimos de texto blanco).
 
   Señal 3 — Inconsistencia en capa de texto OCR
     En PDFs con imágenes + texto superpuesto, detecta cambios de fuente
     dentro de la capa OCR que sugieren edición manual post-escaneo.
     Omitida para documentos tipo "scanned" (solo imagen, sin capa editable).
 """
-import math
 import os
 import re
 from collections import Counter
@@ -32,10 +33,9 @@ except ImportError:
 
 # ── Constantes ─────────────────────────────────────────────────────────────────
 
-MAX_PAGES          = 25     # máximo de páginas analizadas (rendimiento)
-SIZE_TOL_STRICT    = 1.5    # puntos — variación permitida en docs nativos
+MAX_PAGES           = 25    # máximo de páginas analizadas (rendimiento)
+SIZE_TOL_STRICT     = 1.5   # puntos — variación permitida en docs nativos
 SIZE_TOL_PERMISSIVE = 3.5   # puntos — variación permitida en docs mixtos/escaneados
-WHITE_THRESHOLD    = 240    # valor RGB ≥ este en los 3 canales = blanco/casi-blanco
 
 # Patrón de contenido sensible: montos, fechas, IDs, porcentajes
 _SENSITIVE = re.compile(r'\d[\d.,/$€%:/-]{1,}|\b\d{4,}\b')
@@ -58,56 +58,6 @@ def _font_family(name: str) -> str:
     n = _FONT_SUFFIX.sub('', n).strip()  # quita "Bold", "Italic", etc.
     return n or name
 
-
-def _is_near_white(color: int) -> bool:
-    """True si el color RGB es blanco o casi-blanco."""
-    r = (color >> 16) & 0xFF
-    g = (color >> 8)  & 0xFF
-    b =  color        & 0xFF
-    return r >= WHITE_THRESHOLD and g >= WHITE_THRESHOLD and b >= WHITE_THRESHOLD
-
-
-def _bg_color_at(page, span_bbox: tuple) -> tuple[int, int, int]:
-    """
-    Devuelve el color (r, g, b) del fondo más prominente bajo span_bbox,
-    buscando el rectángulo relleno con mayor solapamiento en page.get_drawings().
-    Si no se encuentra ninguno, asume blanco (fondo por defecto del PDF).
-    """
-    try:
-        span_rect = fitz.Rect(span_bbox)
-        span_area = span_rect.get_area()
-        if span_area <= 0:
-            return (255, 255, 255)
-        best_overlap = 0.0
-        best_color: tuple[int, int, int] | None = None
-        for d in page.get_drawings():
-            fill = d.get("fill")
-            if not fill or len(fill) < 3:
-                continue
-            draw_rect = fitz.Rect(d.get("rect", (0, 0, 0, 0)))
-            overlap   = draw_rect & span_rect
-            if overlap.is_empty:
-                continue
-            area = overlap.get_area()
-            if area > best_overlap:
-                best_overlap = area
-                best_color   = (int(fill[0] * 255), int(fill[1] * 255), int(fill[2] * 255))
-        return best_color if best_color is not None else (255, 255, 255)
-    except Exception:
-        return (255, 255, 255)
-
-
-def _color_distance(text_color: int, bg: tuple[int, int, int]) -> float:
-    """
-    Distancia euclidiana en espacio RGB entre el color del texto y el del fondo.
-    Máximo teórico ≈ 441 (negro vs blanco).
-    Valores < 50 indican contraste prácticamente nulo (texto invisible).
-    """
-    tr = (text_color >> 16) & 0xFF
-    tg = (text_color >> 8)  & 0xFF
-    tb =  text_color        & 0xFF
-    br, bg_g, bb = bg
-    return math.sqrt((tr - br) ** 2 + (tg - bg_g) ** 2 + (tb - bb) ** 2)
 
 
 def _quick_doc_type(doc) -> str:
@@ -268,7 +218,10 @@ def _signal_invisible_text(doc) -> dict:
             except Exception:
                 pass  # get_texttrace puede no estar disponible en todas las versiones
 
-            # ── Método B: color blanco y texto fuera de límites ──
+            # ── Método B: anomalías estructurales (out-of-bounds, tamaño cero) ──
+            # El color blanco por sí solo NO se chequea aquí: encabezados de tabla,
+            # watermarks y cualquier diseño con fondo de color son casos legítimos.
+            # El render mode 3 (invisible) ya se captura en Método A.
             for block in page.get_text("dict").get("blocks", []):
                 if block.get("type") != 0:
                     continue
@@ -278,23 +231,14 @@ def _signal_invisible_text(doc) -> dict:
                         if not text or len(text) < 2:
                             continue
 
-                        color  = span.get("color", 0)
                         size   = span.get("size", 12)
                         origin = span.get("origin", (0, 0))
                         reason = None
 
-                        if _is_near_white(color):
-                            # Solo alertar si el texto no contrasta con su fondo real.
-                            # Blanco sobre negro/azul/verde oscuro = visible = no alertar.
-                            bg = _bg_color_at(page, span.get("bbox", (0, 0, 0, 0)))
-                            if _color_distance(color, bg) >= 50:
-                                continue
-                            reason = "texto de color muy similar al fondo (prácticamente invisible)"
-
-                        elif (origin[0] < page_rect.x0 - 15 or
-                              origin[0] > page_rect.x1 + 15 or
-                              origin[1] < page_rect.y0 - 15 or
-                              origin[1] > page_rect.y1 + 15):
+                        if (origin[0] < page_rect.x0 - 15 or
+                                origin[0] > page_rect.x1 + 15 or
+                                origin[1] < page_rect.y0 - 15 or
+                                origin[1] > page_rect.y1 + 15):
                             reason = "texto ubicado fuera del área visible de la página"
 
                         elif size < 0.5:
@@ -309,7 +253,7 @@ def _signal_invisible_text(doc) -> dict:
                                 "reason": reason,
                                 "human": (
                                     f"Página {page_idx + 1} — Texto oculto detectado: «{text[:45]}». "
-                                    f"Está oculto porque tiene {reason}. "
+                                    f"Está oculto porque {reason}. "
                                     "Aunque no se ve, este texto existe en el archivo y puede usarse "
                                     "para manipular búsquedas, auditorías automáticas o análisis de IA."
                                 ),
