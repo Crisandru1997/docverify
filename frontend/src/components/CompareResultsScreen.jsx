@@ -153,6 +153,51 @@ export default function CompareResultsScreen({ comparison, onReset }) {
         </section>
       )}
 
+      {/* Consistencia de software entre versiones */}
+      {comparison.software_consistency && (
+        <section className="cmp-section">
+          <h2 className="cmp-section-title">Huella de software</h2>
+          {comparison.software_consistency.match ? (
+            <div className="cmp-soft-card cmp-soft-card--ok">
+              <div className="cmp-soft-label" style={{ color: 'var(--success)' }}>
+                {comparison.software_consistency.label}
+              </div>
+              <div className="cmp-soft-tags">
+                {comparison.software_consistency.soft1.map(s => (
+                  <span key={s} className="cmp-soft-tag">{s}</span>
+                ))}
+              </div>
+              <p className="cmp-soft-human">{comparison.software_consistency.human}</p>
+            </div>
+          ) : (
+            <div className="cmp-soft-card cmp-soft-card--warn">
+              <div className="cmp-soft-label" style={{ color: 'var(--warning)' }}>
+                {comparison.software_consistency.label}
+              </div>
+              <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
+                <div>
+                  <div className="cmp-val-tag" style={{ marginBottom: '6px', display: 'inline-block' }}>V1</div>
+                  <div className="cmp-soft-tags">
+                    {comparison.software_consistency.soft1.map(s => (
+                      <span key={s} className="cmp-soft-tag">{s}</span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="cmp-val-tag cmp-val-tag--right" style={{ marginBottom: '6px', display: 'inline-block' }}>V2</div>
+                  <div className="cmp-soft-tags">
+                    {comparison.software_consistency.soft2.map(s => (
+                      <span key={s} className="cmp-soft-tag">{s}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <p className="cmp-soft-human">{comparison.software_consistency.human}</p>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Tabla de metadata */}
       {metadata_diff.length > 0 && (
         <section className="cmp-section">

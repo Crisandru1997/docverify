@@ -19,6 +19,7 @@ from supabase import create_client
 from werkzeug.utils import secure_filename
 
 from analyzers import analyze_file
+from analyzers.deep_forensics import analyze_deep
 from analyzers.veryfi_analyzer import analyze_with_veryfi
 from comparator import compare_documents
 from flow_client import FlowClient
@@ -145,6 +146,17 @@ def _valid_magic(stream, ext: str) -> bool:
     return any(header[: len(sig)] == sig for sig in _EXT_MAGIC.get(ext, []))
 
 
+def _merge_deep(result: dict, deep: dict | None) -> dict:
+    """Integra los resultados del análisis estructural profundo en el resultado principal."""
+    result["deep_analysis"] = deep
+    if not deep:
+        return result
+    deduction = deep.get("score_deduction", 0)
+    if deduction:
+        result["score"] = max(0, result["score"] - deduction)
+    return result
+
+
 def _merge_veryfi(result: dict, veryfi: dict | None) -> dict:
     if not veryfi:
         result["ai_analysis"] = None
@@ -229,13 +241,17 @@ def upload():
         tmp_path = tmp.name
 
     try:
-        with ThreadPoolExecutor(max_workers=2) as executor:
+        with ThreadPoolExecutor(max_workers=3) as executor:
             fut_main   = executor.submit(analyze_file, tmp_path, safe_name)
             fut_veryfi = executor.submit(analyze_with_veryfi, tmp_path)
+            fut_deep   = executor.submit(analyze_deep, tmp_path, safe_name, None)
 
         result = fut_main.result()
         veryfi = fut_veryfi.result()
+        deep   = fut_deep.result()
         result = _merge_veryfi(result, veryfi)
+        # Deep forensics se mezcla después de veryfi para que la deducción sea sobre score ya ajustado
+        result = _merge_deep(result, deep)
 
         supabase_client.table("analyses").insert({"id": file_id, "user_id": user_id, **result}).execute()
     except Exception:
@@ -343,13 +359,48 @@ def compare():
 
         (name1, path1), (name2, path2) = tmps
 
-        with ThreadPoolExecutor(max_workers=2) as ex:
-            fut1 = ex.submit(analyze_file, path1, name1)
-            fut2 = ex.submit(analyze_file, path2, name2)
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            fut1    = ex.submit(analyze_file, path1, name1)
+            fut2    = ex.submit(analyze_file, path2, name2)
+            futd1   = ex.submit(analyze_deep, path1, name1, None)
+            futd2   = ex.submit(analyze_deep, path2, name2, None)
         result1 = fut1.result()
         result2 = fut2.result()
+        deep1   = futd1.result()
+        deep2   = futd2.result()
 
         comparison = compare_documents(path1, name1, path2, name2, result1, result2)
+
+        # Consistencia de software entre versiones
+        soft1 = set(deep1["detected_software"]) if deep1 else set()
+        soft2 = set(deep2["detected_software"]) if deep2 else set()
+        if soft1 and soft2 and soft1 != soft2:
+            only1 = soft1 - soft2
+            only2 = soft2 - soft1
+            comparison["software_consistency"] = {
+                "match":  False,
+                "soft1":  list(soft1),
+                "soft2":  list(soft2),
+                "only1":  list(only1),
+                "only2":  list(only2),
+                "label":  "Software diferente detectado entre versiones",
+                "human":  (
+                    f"La versión 1 tiene la huella binaria de {', '.join(only1)} "
+                    f"mientras que la versión 2 muestra patrones de {', '.join(only2)}. "
+                    "Si ambas versiones debieran provenir del mismo proceso, "
+                    "esta diferencia puede indicar que una de ellas fue generada o editada con un software distinto."
+                ),
+            }
+        elif soft1 and soft2 and soft1 == soft2:
+            comparison["software_consistency"] = {
+                "match":  True,
+                "soft1":  list(soft1),
+                "soft2":  list(soft2),
+                "label":  "Misma huella de software en ambas versiones",
+                "human":  f"Ambos documentos tienen la huella binaria de {', '.join(soft1)}, lo que sugiere que fueron generados por el mismo software.",
+            }
+        else:
+            comparison["software_consistency"] = None
 
     except Exception:
         app.logger.exception("compare failed")

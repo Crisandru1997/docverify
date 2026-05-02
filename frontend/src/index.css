@@ -1186,3 +1186,56 @@ body {
 .cmp-sim-hero-label { font-size: 11px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
 .cmp-sim-hero-right { flex: 1; min-width: 0; }
 .cmp-sim-hero-desc { font-size: 13px; color: var(--fg-2); margin-bottom: 10px; line-height: 1.55; }
+
+/* ── Análisis Estructural Profundo ─────────────────── */
+.deep-section {
+  border-left: 3px solid var(--accent);
+  padding-left: 18px;
+}
+.deep-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+}
+.deep-eyebrow {
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent); display: block; margin-bottom: 4px;
+}
+.deep-verdict-badge {
+  font-size: 11px; font-weight: 700; font-family: var(--mono);
+  padding: 4px 12px; border-radius: 20px; letter-spacing: 0.04em;
+  white-space: nowrap; flex-shrink: 0;
+}
+.deep-stats {
+  display: flex; gap: 0; flex-wrap: wrap;
+  background: var(--surface-2); border-radius: var(--r);
+  margin-bottom: 14px; overflow: hidden;
+}
+.deep-stat {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 10px 16px; border-right: 1px solid var(--border);
+  min-width: 0;
+}
+.deep-stat:last-child { border-right: none; }
+.deep-stat-label {
+  font-family: var(--mono); font-size: 9px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+}
+.deep-stat-val { font-size: 12px; color: var(--fg); font-weight: 500; line-height: 1.4; }
+
+/* ── Compare: software consistency section ─────────── */
+.cmp-soft-card {
+  border-radius: var(--r); padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 8px;
+  border: 1px solid;
+}
+.cmp-soft-card--ok   { background: var(--success-bg); border-color: oklch(68% 0.18 145 / 0.25); }
+.cmp-soft-card--warn { background: var(--warning-bg); border-color: oklch(72% 0.16 70  / 0.25); }
+.cmp-soft-label { font-size: 13px; font-weight: 600; }
+.cmp-soft-human { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.cmp-soft-tags  { display: flex; gap: 6px; flex-wrap: wrap; }
+.cmp-soft-tag   {
+  font-size: 11px; font-family: var(--mono); padding: 2px 8px;
+  border-radius: 4px; background: var(--surface-2); color: var(--fg-2);
+  border: 1px solid var(--border);
+}

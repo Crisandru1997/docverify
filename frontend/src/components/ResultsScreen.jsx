@@ -172,6 +172,71 @@ function simplifyProducer(raw) {
   return 'Desconocido';
 }
 
+// ── Análisis Estructural Profundo ─────────────────────────────────────────────
+
+function DeepAnalysisSection({ deep }) {
+  const VERDICT_STYLE = {
+    clean:      { color: 'var(--success)', bg: 'var(--success-bg)' },
+    suspicious: { color: 'var(--warning)', bg: 'var(--warning-bg)' },
+    anomalous:  { color: 'var(--danger)',  bg: 'var(--danger-bg)'  },
+  };
+  const vs = VERDICT_STYLE[deep.verdict] ?? VERDICT_STYLE.suspicious;
+
+  return (
+    <div className="section deep-section">
+      <div className="deep-header">
+        <div>
+          <span className="deep-eyebrow">Forense estructural</span>
+          <div className="sec-title" style={{ marginBottom: 0 }}>Análisis Estructural Profundo</div>
+        </div>
+        <span className="deep-verdict-badge" style={{ color: vs.color, background: vs.bg }}>
+          {deep.verdict_label}
+        </span>
+      </div>
+
+      <div className="deep-stats">
+        <div className="deep-stat">
+          <span className="deep-stat-label">Entropía global</span>
+          <span className="deep-stat-val">{deep.overall_entropy?.toFixed(2)} bits/byte</span>
+        </div>
+        <div className="deep-stat">
+          <span className="deep-stat-label">Software detectado</span>
+          <span className="deep-stat-val">
+            {deep.detected_software?.length ? deep.detected_software.join(', ') : 'No identificado'}
+          </span>
+        </div>
+        <div className="deep-stat">
+          <span className="deep-stat-label">Revisiones guardadas</span>
+          <span className="deep-stat-val">{deep.eof_count ?? '—'}</span>
+        </div>
+        {deep.score_deduction > 0 && (
+          <div className="deep-stat">
+            <span className="deep-stat-label">Impacto en score</span>
+            <span className="deep-stat-val" style={{ color: 'var(--danger)' }}>−{deep.score_deduction} pts</span>
+          </div>
+        )}
+      </div>
+
+      <div className="alert-items">
+        {(deep.findings || []).map((f, i) => {
+          const cls  = f.level === 'critical' ? 'r' : f.level === 'warning' ? 'y' : 'g';
+          const Icon = f.level === 'critical' ? IcoError : f.level === 'warning' ? IcoWarn : IcoCheck;
+          return (
+            <div key={i} className={`aitem ${cls}`}>
+              <div className="aitem-ico"><Icon /></div>
+              <div>
+                <div className="aitem-label">{f.label}</div>
+                {f.tech  && <div className="aitem-desc">{f.tech}</div>}
+                {f.human && <div className="aitem-human">{f.human}</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function ResultsScreen({ file, result, onReset }) {
   const [open, setOpen] = useState(false);
   const r = result;
@@ -305,6 +370,10 @@ export default function ResultsScreen({ file, result, onReset }) {
           </div>
         </div>
       </div>
+
+      {r.deep_analysis && (
+        <DeepAnalysisSection deep={r.deep_analysis} />
+      )}
 
       {r.ai_analysis && (
         <div className="section">
