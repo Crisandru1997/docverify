@@ -21,6 +21,7 @@ import math
 import os
 import re
 from collections import Counter
+from typing import Optional
 
 try:
     import fitz
@@ -440,7 +441,7 @@ def _residual_analysis(raw: bytes, doc, doc_type: str) -> dict:
 
 # ── 4. Consistencia estructural ────────────────────────────────────────────────
 
-def _structural_consistency(raw: bytes, doc, meta_pages: str | None) -> dict:
+def _structural_consistency(raw: bytes, doc, meta_pages: Optional[str]) -> dict:
     findings:  list[dict] = []
     deduction: int        = 0
 
@@ -568,7 +569,7 @@ def _structural_consistency(raw: bytes, doc, meta_pages: str | None) -> dict:
 
 # ── API pública ────────────────────────────────────────────────────────────────
 
-def analyze_deep(path: str, filename: str, analysis_result: dict | None = None) -> dict | None:
+def analyze_deep(path: str, filename: str, analysis_result: Optional[dict] = None) -> Optional[dict]:
     ext = os.path.splitext(filename)[1].lower()
     if ext != ".pdf":
         return None

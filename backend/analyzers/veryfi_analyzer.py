@@ -1,4 +1,5 @@
 import os
+from typing import Optional
 
 # Mapeo de tipos de fraude Veryfi → labels, descripciones y deductions
 FRAUD_TYPE_MAP = {
@@ -47,7 +48,7 @@ FRAUD_TYPE_MAP = {
 }
 
 
-def analyze_with_veryfi(file_path: str) -> dict | None:
+def analyze_with_veryfi(file_path: str) -> Optional[dict]:
     """
     Llama a la API de Veryfi para detección de fraude/IA.
     Devuelve None si las credenciales no están configuradas o si ocurre un error.

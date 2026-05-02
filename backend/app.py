@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from typing import Optional
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -147,7 +148,7 @@ def _valid_magic(stream, ext: str) -> bool:
     return any(header[: len(sig)] == sig for sig in _EXT_MAGIC.get(ext, []))
 
 
-def _merge_deep(result: dict, deep: dict | None) -> dict:
+def _merge_deep(result: dict, deep: Optional[dict]) -> dict:
     """Integra los resultados del análisis estructural profundo en el resultado principal."""
     result["deep_analysis"] = deep
     if not deep:
@@ -158,7 +159,7 @@ def _merge_deep(result: dict, deep: dict | None) -> dict:
     return result
 
 
-def _merge_content(result: dict, content: dict | None) -> dict:
+def _merge_content(result: dict, content: Optional[dict]) -> dict:
     """Integra los resultados de detección de manipulación de contenido."""
     result["content_analysis"] = content
     if not content:
@@ -169,7 +170,7 @@ def _merge_content(result: dict, content: dict | None) -> dict:
     return result
 
 
-def _merge_veryfi(result: dict, veryfi: dict | None) -> dict:
+def _merge_veryfi(result: dict, veryfi: Optional[dict]) -> dict:
     if not veryfi:
         result["ai_analysis"] = None
         return result

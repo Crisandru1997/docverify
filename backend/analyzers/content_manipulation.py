@@ -23,6 +23,7 @@ Tres señales de manipulación implementadas con PyMuPDF:
 import os
 import re
 from collections import Counter
+from typing import Optional
 
 try:
     import fitz
@@ -364,8 +365,8 @@ def _signal_ocr_layer(doc) -> dict:
 def analyze_content_manipulation(
     path: str,
     filename: str,
-    doc_type: str | None = None,
-) -> dict | None:
+    doc_type: Optional[str] = None,
+) -> Optional[dict]:
     """
     Analiza el PDF en busca de señales de manipulación de contenido.
     Devuelve None para no-PDFs o si PyMuPDF no está disponible.

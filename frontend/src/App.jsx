@@ -18,6 +18,21 @@ import SupportScreen from './components/SupportScreen';
 import LandingPage from './components/LandingPage';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
+const UNDER_CONSTRUCTION = true;
+
+function UnderConstructionScreen() {
+  return (
+    <div className="login-wrap fade-up" style={{ maxWidth: 640, margin: '48px auto', textAlign: 'center' }}>
+      <h1 style={{ marginBottom: 12 }}>Estamos en modo construccion</h1>
+      <p style={{ color: 'var(--fg-2)', marginBottom: 8 }}>
+        DocVerify esta recibiendo mejoras. Volvemos pronto.
+      </p>
+      <p style={{ color: 'var(--fg-2)', fontSize: 14 }}>
+        Si necesitas soporte, usa el correo de contacto o vuelve mas tarde.
+      </p>
+    </div>
+  );
+}
 
 /* ── Mode tab switcher ─────────────────────────────── */
 function ModeTabs({ mode, onChange }) {
@@ -177,7 +192,9 @@ function AppShell() {
     <div className="shell">
       <Nav />
       <main className={`main${isPublicLanding ? ' main--landing' : ''}`}>
-        {confirming ? (
+        {UNDER_CONSTRUCTION ? (
+          <UnderConstructionScreen />
+        ) : confirming ? (
           <div className="login-wrap fade-up">
             <div className="spinner" />
             <p style={{ color: 'var(--fg-2)', fontSize: '14px' }}>Activando tu Plan Pro…</p>
