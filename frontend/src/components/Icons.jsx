@@ -1,3 +1,7 @@
+/* Shared SVG icon library — no emojis, no external dependencies */
+
+const S = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
+
 export const IcoShield = () => (
   <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
     <path d="M14 3L4 7V13.5C4 19.5 8.4 25.1 14 26.5C19.6 25.1 24 19.5 24 13.5V7L14 3Z"
@@ -70,5 +74,93 @@ export const IcoSpinning = () => (
 export const IcoPending = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
     <circle cx="10" cy="10" r="8" stroke="oklch(28% 0.018 255)" strokeWidth="1.5"/>
+  </svg>
+);
+
+/* ── Landing / detect icons (24×24, currentColor) ── */
+
+export const IcoCalendar = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <rect x="3" y="4" width="18" height="18" rx="2"/>
+    <path d="M16 2v4M8 2v4M3 10h18"/>
+    <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>
+  </svg>
+);
+
+export const IcoSettings = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+  </svg>
+);
+
+export const IcoPenTool = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <path d="M12 20h9"/>
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+  </svg>
+);
+
+export const IcoLayers = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+    <path d="M2 17l10 5 10-5"/>
+    <path d="M2 12l10 5 10-5"/>
+  </svg>
+);
+
+export const IcoClock = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <circle cx="12" cy="12" r="10"/>
+    <path d="M12 6v6l4 2"/>
+  </svg>
+);
+
+export const IcoCpu = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <rect x="9" y="9" width="6" height="6" rx="1"/>
+    <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>
+    <rect x="4" y="4" width="16" height="16" rx="2"/>
+  </svg>
+);
+
+export const IcoImage = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <rect x="3" y="3" width="18" height="18" rx="2"/>
+    <circle cx="8.5" cy="8.5" r="1.5"/>
+    <path d="M21 15l-5-5L5 21"/>
+  </svg>
+);
+
+export const IcoLock = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="1.8">
+    <rect x="3" y="11" width="18" height="11" rx="2"/>
+    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+  </svg>
+);
+
+export const IcoStar = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+  </svg>
+);
+
+export const IcoMockCheck = () => (
+  <svg width="13" height="13" viewBox="0 0 13 13" {...S} stroke="currentColor" strokeWidth="2">
+    <polyline points="2.5 6.5 5.5 9.5 10.5 4"/>
+  </svg>
+);
+
+export const IcoMockWarn = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" {...S} stroke="currentColor" strokeWidth="2">
+    <path d="M12 2L2 20h20L12 2z"/>
+    <path d="M12 9v5M12 17.5v.5"/>
+  </svg>
+);
+
+export const IcoMockCrit = () => (
+  <svg width="13" height="13" viewBox="0 0 13 13" {...S} stroke="currentColor" strokeWidth="2">
+    <circle cx="6.5" cy="6.5" r="5"/>
+    <path d="M4.5 4.5l4 4M8.5 4.5l-4 4"/>
   </svg>
 );

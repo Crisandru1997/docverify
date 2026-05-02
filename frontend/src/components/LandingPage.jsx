@@ -1,5 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { IcoShield } from './Icons';
+import {
+  IcoShield, IcoStar,
+  IcoMockCheck, IcoMockWarn, IcoMockCrit,
+  IcoCalendar, IcoSettings, IcoPenTool,
+  IcoLayers, IcoClock, IcoCpu, IcoImage, IcoLock,
+} from './Icons';
 
 /* ── Hero mockup ── */
 function HeroMockup() {
@@ -28,16 +33,16 @@ function HeroMockup() {
 
       <div className="l-mock-items">
         <div className="l-mock-item l-mock-item--crit">
-          <span>✗</span><span>Modificación posterior a la firma</span>
+          <IcoMockCrit /><span>Modificación posterior a la firma</span>
         </div>
         <div className="l-mock-item l-mock-item--warn">
-          <span>⚠</span><span>Autor no coincide con firmante</span>
+          <IcoMockWarn /><span>Autor no coincide con firmante</span>
         </div>
         <div className="l-mock-item l-mock-item--ok">
-          <span>✓</span><span>Integridad del archivo verificada</span>
+          <IcoMockCheck /><span>Integridad del archivo verificada</span>
         </div>
         <div className="l-mock-item l-mock-item--ok">
-          <span>✓</span><span>Estructura PDF válida</span>
+          <IcoMockCheck /><span>Estructura PDF válida</span>
         </div>
       </div>
 
@@ -45,9 +50,40 @@ function HeroMockup() {
         <div className="l-mock-meta-row"><span>Autor</span><span>Juan García</span></div>
         <div className="l-mock-meta-row"><span>Creado</span><span>15 mar 2024</span></div>
         <div className="l-mock-meta-row"><span>Modificado</span><span>18 mar 2024</span></div>
-        <div className="l-mock-meta-row"><span>Firma digital</span><span style={{ color: 'var(--success)' }}>Sí</span></div>
+        <div className="l-mock-meta-row">
+          <span>Firma digital</span>
+          <span style={{ color: 'var(--success)' }}>Sí</span>
+        </div>
       </div>
     </div>
+  );
+}
+
+/* ── Step icons ── */
+function IcoStepUpload() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+  );
+}
+
+function IcoStepScan() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+  );
+}
+
+function IcoStepResult() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
   );
 }
 
@@ -55,45 +91,33 @@ function HeroMockup() {
 const STEPS = [
   {
     n: '01',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
-      </svg>
-    ),
+    Icon: IcoStepUpload,
     title: 'Sube tu documento',
     desc: 'Arrastra o selecciona un PDF, DOCX, JPG o PNG. Hasta 20 MB. El archivo se elimina automáticamente tras el análisis.',
   },
   {
     n: '02',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-    ),
+    Icon: IcoStepScan,
     title: 'Analizamos los metadatos',
     desc: 'Extraemos más de 20 indicadores: fechas, autor, software de creación, firmas digitales, capas ocultas y datos EXIF.',
   },
   {
     n: '03',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-      </svg>
-    ),
+    Icon: IcoStepResult,
     title: 'Recibes el resultado',
     desc: 'Un score de 0 a 100, alertas clasificadas por severidad y un informe completo descargable. Todo en menos de 30 segundos.',
   },
 ];
 
 const DETECTS = [
-  { emoji: '📅', label: 'Fechas manipuladas',       desc: 'Detecta cuando la modificación es posterior a la firma o la creación.' },
-  { emoji: '⚙️', label: 'Software sospechoso',       desc: 'Identifica editores de imagen usados para generar documentos de texto.' },
-  { emoji: '🔏', label: 'Firma vs. autor',            desc: 'Compara el autor del archivo con el nombre del firmante digital.' },
-  { emoji: '📂', label: 'Capas y objetos ocultos',   desc: 'Detecta contenido invisible que puede indicar alteración del original.' },
-  { emoji: '💾', label: 'Ediciones posteriores',     desc: 'Cuenta guardados incrementales que revelan modificaciones al original.' },
-  { emoji: '🤖', label: 'Detección con IA',          desc: 'Análisis avanzado con inteligencia artificial para detectar fraude.' },
-  { emoji: '🖼️', label: 'Metadatos EXIF',            desc: 'Cámara, ubicación GPS y fecha real de captura en imágenes.' },
-  { emoji: '🔒', label: 'Cifrado y permisos',        desc: 'Verifica protecciones, restricciones de edición y estado de cifrado.' },
+  { Icon: IcoCalendar, label: 'Fechas manipuladas',     desc: 'Detecta cuando la modificación es posterior a la firma o la creación.' },
+  { Icon: IcoSettings, label: 'Software sospechoso',     desc: 'Identifica editores de imagen usados para generar documentos de texto.' },
+  { Icon: IcoPenTool,  label: 'Firma vs. autor',         desc: 'Compara el autor del archivo con el nombre del firmante digital.' },
+  { Icon: IcoLayers,   label: 'Capas y objetos ocultos', desc: 'Detecta contenido invisible que puede indicar alteración del original.' },
+  { Icon: IcoClock,    label: 'Ediciones posteriores',   desc: 'Cuenta guardados incrementales que revelan modificaciones al original.' },
+  { Icon: IcoCpu,      label: 'Detección con IA',        desc: 'Análisis avanzado con inteligencia artificial para detectar fraude.' },
+  { Icon: IcoImage,    label: 'Metadatos EXIF',          desc: 'Cámara, ubicación GPS y fecha real de captura en imágenes.' },
+  { Icon: IcoLock,     label: 'Cifrado y permisos',      desc: 'Verifica protecciones, restricciones de edición y estado de cifrado.' },
 ];
 
 const FREE_FEATURES = [
@@ -130,7 +154,7 @@ export default function LandingPage() {
         <div className="l-hero-text">
           <span className="eyebrow">Verificación forense de documentos</span>
           <h1 className="l-h1">
-            ¿Es auténtico<br />
+            Es auténtico<br />
             <span className="l-h1-accent">tu documento?</span>
           </h1>
           <p className="l-hero-sub">
@@ -138,29 +162,27 @@ export default function LandingPage() {
           </p>
           <div className="l-hero-btns">
             <button className="btn btn-primary l-btn-lg" onClick={() => navigate('/login')}>
-              Comenzar gratis →
+              Comenzar gratis
             </button>
             <button className="btn btn-ghost l-btn-lg" onClick={() => navigate('/app')}>
               Probar sin registrarse
             </button>
           </div>
-          <p className="l-hero-note">
-            Sin tarjeta de crédito · Plan gratuito con 20 análisis/mes
-          </p>
+          <p className="l-hero-note">Sin tarjeta de crédito · Plan gratuito con 20 análisis/mes</p>
         </div>
         <div className="l-hero-visual">
           <HeroMockup />
         </div>
       </section>
 
-      {/* ── Logos / trust bar ── */}
+      {/* ── Trust bar ── */}
       <div className="l-trust">
         <span className="l-trust-label">Formatos soportados</span>
         {['PDF', 'DOCX', 'DOC', 'JPG', 'PNG', 'TIFF'].map(f => (
           <span key={f} className="chip">{f}</span>
         ))}
         <span className="l-trust-sep" />
-        <span className="l-trust-label">Tamaño máximo 20 MB</span>
+        <span className="l-trust-label">Hasta 20 MB por archivo</span>
       </div>
 
       {/* ── How it works ── */}
@@ -174,7 +196,7 @@ export default function LandingPage() {
           {STEPS.map((s, i) => (
             <div key={s.n} className="l-step">
               {i < STEPS.length - 1 && <div className="l-step-connector" aria-hidden="true" />}
-              <div className="l-step-icon-wrap">{s.icon}</div>
+              <div className="l-step-icon-wrap"><s.Icon /></div>
               <div className="l-step-n">{s.n}</div>
               <h3 className="l-step-title">{s.title}</h3>
               <p className="l-step-desc">{s.desc}</p>
@@ -193,7 +215,7 @@ export default function LandingPage() {
         <div className="l-detect-grid">
           {DETECTS.map(d => (
             <div key={d.label} className="l-detect-card">
-              <span className="l-detect-emoji">{d.emoji}</span>
+              <div className="l-detect-icon-wrap"><d.Icon /></div>
               <div>
                 <div className="l-detect-label">{d.label}</div>
                 <div className="l-detect-desc">{d.desc}</div>
@@ -212,7 +234,11 @@ export default function LandingPage() {
         <div className="l-testi-grid">
           {TESTIMONIALS.map((t, i) => (
             <div key={i} className="l-testi-card">
-              <div className="l-testi-stars">{'★'.repeat(5)}</div>
+              <div className="l-testi-stars">
+                {Array.from({ length: 5 }).map((_, k) => (
+                  <span key={k} style={{ color: 'var(--warning)' }}><IcoStar /></span>
+                ))}
+              </div>
               <p className="l-testi-text">"{t.text}"</p>
               <div className="l-testi-role">— {t.role}</div>
             </div>
@@ -257,7 +283,7 @@ export default function LandingPage() {
               ))}
             </ul>
             <button className="btn btn-primary plan-btn" onClick={() => navigate('/planes')}>
-              Ver Plan Pro →
+              Ver Plan Pro
             </button>
           </div>
         </div>
@@ -277,7 +303,7 @@ export default function LandingPage() {
         </p>
         <div className="l-hero-btns" style={{ justifyContent: 'center' }}>
           <button className="btn btn-primary l-btn-lg" onClick={() => navigate('/login')}>
-            Crear cuenta gratis →
+            Crear cuenta gratis
           </button>
           <button className="btn btn-ghost l-btn-lg" onClick={() => navigate('/app')}>
             Probar sin registrarse
