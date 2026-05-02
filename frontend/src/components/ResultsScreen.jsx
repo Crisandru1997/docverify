@@ -182,11 +182,19 @@ function DeepAnalysisSection({ deep }) {
   };
   const vs = VERDICT_STYLE[deep.verdict] ?? VERDICT_STYLE.suspicious;
 
+  const complexityLabel = deep.overall_entropy > 7.2 ? 'Alta' : deep.overall_entropy > 5.5 ? 'Normal' : 'Baja';
+
+  const prevVersions = (() => {
+    const n = (deep.eof_count ?? 1) - 1;
+    if (n <= 0) return 'Ninguna';
+    return `${n} versión${n > 1 ? 'es' : ''} anterior${n > 1 ? 'es' : ''}`;
+  })();
+
   return (
     <div className="section deep-section">
       <div className="deep-header">
         <div>
-          <span className="deep-eyebrow">Forense estructural</span>
+          <span className="deep-eyebrow">Verificación avanzada</span>
           <div className="sec-title" style={{ marginBottom: 0 }}>Análisis Estructural Profundo</div>
         </div>
         <span className="deep-verdict-badge" style={{ color: vs.color, background: vs.bg }}>
@@ -196,23 +204,25 @@ function DeepAnalysisSection({ deep }) {
 
       <div className="deep-stats">
         <div className="deep-stat">
-          <span className="deep-stat-label">Entropía global</span>
-          <span className="deep-stat-val">{deep.overall_entropy?.toFixed(2)} bits/byte</span>
+          <span className="deep-stat-label">Complejidad del archivo</span>
+          <span className="deep-stat-val">{complexityLabel}</span>
         </div>
         <div className="deep-stat">
-          <span className="deep-stat-label">Software detectado</span>
+          <span className="deep-stat-label">Software identificado</span>
           <span className="deep-stat-val">
             {deep.detected_software?.length ? deep.detected_software.join(', ') : 'No identificado'}
           </span>
         </div>
         <div className="deep-stat">
-          <span className="deep-stat-label">Revisiones guardadas</span>
-          <span className="deep-stat-val">{deep.eof_count ?? '—'}</span>
+          <span className="deep-stat-label">Versiones previas en el archivo</span>
+          <span className="deep-stat-val">{prevVersions}</span>
         </div>
         {deep.score_deduction > 0 && (
           <div className="deep-stat">
-            <span className="deep-stat-label">Impacto en score</span>
-            <span className="deep-stat-val" style={{ color: 'var(--danger)' }}>−{deep.score_deduction} pts</span>
+            <span className="deep-stat-label">Efecto en el score</span>
+            <span className="deep-stat-val" style={{ color: 'var(--danger)' }}>
+              Reduce el score en {deep.score_deduction} puntos
+            </span>
           </div>
         )}
       </div>
@@ -225,9 +235,8 @@ function DeepAnalysisSection({ deep }) {
             <div key={i} className={`aitem ${cls}`}>
               <div className="aitem-ico"><Icon /></div>
               <div>
-                <div className="aitem-label">{f.label}</div>
-                {f.tech  && <div className="aitem-desc">{f.tech}</div>}
-                {f.human && <div className="aitem-human">{f.human}</div>}
+                {/* Solo lenguaje humano — los datos técnicos van al desplegable */}
+                <div className="aitem-label">{f.human}</div>
               </div>
             </div>
           );
@@ -434,7 +443,7 @@ export default function ResultsScreen({ file, result, onReset }) {
         <div className="rec-text">{rec.text}</div>
       </div>
 
-      {r.raw.length > 0 && (
+      {(r.raw.length > 0 || r.deep_analysis) && (
         <>
           <button className={`coll-btn${open ? ' is-open' : ''}`} onClick={() => setOpen(o => !o)}>
             <span>Ver detalles técnicos completos</span>
@@ -442,20 +451,48 @@ export default function ResultsScreen({ file, result, onReset }) {
           </button>
           {open && (
             <div className="coll-body">
-              <table className="raw-tbl">
-                <thead>
-                  <tr><th>Campo</th><th>Valor</th><th>Fuente</th></tr>
-                </thead>
-                <tbody>
-                  {r.raw.map(row => (
-                    <tr key={row.f}>
-                      <td className="tbl-f">{row.f}</td>
-                      <td className="tbl-v">{row.v || '—'}</td>
-                      <td className="tbl-s">{row.s}</td>
+              {r.raw.length > 0 && (
+                <table className="raw-tbl">
+                  <thead>
+                    <tr><th>Campo</th><th>Valor</th><th>Fuente</th></tr>
+                  </thead>
+                  <tbody>
+                    {r.raw.map(row => (
+                      <tr key={row.f}>
+                        <td className="tbl-f">{row.f}</td>
+                        <td className="tbl-v">{row.v || '—'}</td>
+                        <td className="tbl-s">{row.s}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {r.deep_analysis?.findings?.length > 0 && (
+                <table className="raw-tbl" style={{ marginTop: r.raw.length > 0 ? '16px' : 0 }}>
+                  <thead>
+                    <tr><th>Verificación estructural</th><th>Detalle técnico</th><th>Nivel</th></tr>
+                  </thead>
+                  <tbody>
+                    {r.deep_analysis.findings.map((f, i) => (
+                      <tr key={i}>
+                        <td className="tbl-f">{f.label}</td>
+                        <td className="tbl-v">{f.tech || '—'}</td>
+                        <td className="tbl-s">{f.level}</td>
+                      </tr>
+                    ))}
+                    <tr>
+                      <td className="tbl-f">Entropía global</td>
+                      <td className="tbl-v">{r.deep_analysis.overall_entropy?.toFixed(3)} bits/byte</td>
+                      <td className="tbl-s">Forense</td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                    <tr>
+                      <td className="tbl-f">Revisiones (%%EOF)</td>
+                      <td className="tbl-v">{r.deep_analysis.eof_count}</td>
+                      <td className="tbl-s">Forense</td>
+                    </tr>
+                  </tbody>
+                </table>
+              )}
             </div>
           )}
         </>
