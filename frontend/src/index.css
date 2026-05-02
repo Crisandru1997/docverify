@@ -1024,6 +1024,80 @@ body {
   animation: floatA 20s ease-in-out infinite reverse;
 }
 
+/* ── Science section ────────────────────────────────── */
+.l-science {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 56px max(24px, calc((100% - 1100px) / 2 + 40px));
+}
+@media (max-width: 640px) { .l-science { padding: 40px 24px; } }
+
+.l-science-hdr { text-align: center; margin-bottom: 36px; }
+
+.l-science-sub {
+  font-size: 14px; color: var(--muted); line-height: 1.7;
+  max-width: 620px; margin: 0 auto;
+}
+
+.l-science-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+@media (max-width: 900px) { .l-science-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .l-science-grid { grid-template-columns: 1fr; } }
+
+.l-science-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 20px 18px 18px;
+  display: flex; flex-direction: column; gap: 10px;
+  transition: border-color 0.18s;
+}
+.l-science-card:hover { border-color: var(--border-2); }
+
+.l-science-icon {
+  color: var(--accent);
+  display: flex; align-items: center;
+  width: 44px; height: 44px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bdr);
+  border-radius: var(--r);
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.l-science-tech {
+  font-size: 13px; font-weight: 600; color: var(--fg);
+  line-height: 1.4;
+}
+
+.l-science-source {
+  font-size: 10.5px; color: var(--muted);
+  font-family: var(--mono);
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+.l-science-footer {
+  text-align: center;
+  margin-top: 28px;
+}
+
+.l-science-link {
+  background: none; border: none; cursor: pointer;
+  font-size: 12px; color: var(--accent);
+  font-family: var(--font);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+.l-science-link:hover { opacity: 1; }
+
 /* ── Stats strip ────────────────────────────────────── */
 .l-stats-strip {
   display: flex; justify-content: center; gap: 0;

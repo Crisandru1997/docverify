@@ -229,6 +229,106 @@ function EmpresaSection({ navigate }) {
   );
 }
 
+/* ── Science section icons ── */
+function IcoFingerprint() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+      <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+      <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+      <path d="M2 12a10 10 0 0 1 18-6"/>
+      <path d="M2 17h2"/>
+      <path d="M20.56 9a10 10 0 0 1 .44 3"/>
+      <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+      <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+      <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+    </svg>
+  );
+}
+
+function IcoFontMix() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="4 7 4 4 20 4 20 7"/>
+      <line x1="9" y1="20" x2="15" y2="20"/>
+      <line x1="12" y1="4" x2="12" y2="20"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  );
+}
+
+function IcoEntropy() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+  );
+}
+
+function IcoAiDetect() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <path d="M9 9h1v6H9M15 9h-1.5a1.5 1.5 0 0 0 0 3H15m0 0h-1.5a1.5 1.5 0 0 0 0 3H15"/>
+    </svg>
+  );
+}
+
+const SCIENCE_CARDS = [
+  {
+    Icon: IcoFingerprint,
+    tech: 'Huella binaria del software',
+    source: 'Adhatarao & Lauradoux — IFIP SEC 2022',
+  },
+  {
+    Icon: IcoFontMix,
+    tech: 'Detección de manipulación por fuentes',
+    source: 'Bland, Iyer & Levchenko — Univ. de Illinois 2022',
+  },
+  {
+    Icon: IcoEntropy,
+    tech: 'Análisis de entropía estructural',
+    source: 'ScienceDirect — Digital Forensics 2025',
+  },
+  {
+    Icon: IcoAiDetect,
+    tech: 'Detección de contenido generado por IA',
+    source: 'Veryfi AI Detection API',
+  },
+];
+
+function ScienceSection({ navigate }) {
+  return (
+    <section className="l-science">
+      <div className="l-science-hdr">
+        <span className="eyebrow">Investigación científica aplicada</span>
+        <h2 className="l-h2" style={{ marginBottom: '10px' }}>No es magia, es ciencia</h2>
+        <p className="l-science-sub">
+          DocVerify implementa técnicas de forensia digital desarrolladas por universidades e instituciones de investigación,
+          disponibles por primera vez en una herramienta accesible para empresas latinoamericanas.
+        </p>
+      </div>
+      <div className="l-science-grid">
+        {SCIENCE_CARDS.map((c, i) => (
+          <div key={i} className="l-science-card">
+            <div className="l-science-icon"><c.Icon /></div>
+            <div className="l-science-tech">{c.tech}</div>
+            <div className="l-science-source">{c.source}</div>
+          </div>
+        ))}
+      </div>
+      <div className="l-science-footer">
+        <button
+          className="l-science-link"
+          onClick={() => navigate('/metodologia')}
+        >
+          Ver metodología completa →
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /* ── Data ── */
 const STEPS = [
   {
@@ -340,6 +440,9 @@ export default function LandingPage() {
         <span className="l-trust-sep" />
         <span className="l-trust-label">Hasta 20 MB por archivo</span>
       </div>
+
+      {/* ── Science section ── */}
+      <ScienceSection navigate={navigate} />
 
       {/* ── How it works ── */}
       <section className="l-section">
