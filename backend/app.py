@@ -21,6 +21,7 @@ from werkzeug.utils import secure_filename
 from analyzers import analyze_file
 from analyzers.veryfi_analyzer import analyze_with_veryfi
 from flow_client import FlowClient
+from pdf_report import generate_pdf
 
 # ── App setup ────────────────────────────────────────────────────────────────
 
@@ -279,71 +280,24 @@ def get_report(file_id):
     if result is None:
         return jsonify({"error": "Resultado no encontrado"}), 404
 
-    lines = [
-        "=" * 60,
-        "INFORME DOCVERIFY — VERIFICACIÓN FORENSE DE DOCUMENTOS",
-        "=" * 60,
-        f"Archivo:     {result['filename']}",
-        f"Tipo:        {result['filetype']}",
-        f"Tamaño:      {result['filesize']}",
-        f"Analizado:   {result['scanned']}",
-        f"Score:       {result['score']}/100",
-        "",
-    ]
+    try:
+        pdf_bytes = generate_pdf(result)
+    except Exception:
+        app.logger.exception("PDF generation failed for file_id=%s", file_id)
+        return jsonify({"error": "Error al generar el informe PDF"}), 500
 
-    if result["critical"]:
-        lines.append("ALERTAS CRÍTICAS")
-        lines.append("-" * 40)
-        for item in result["critical"]:
-            lines.append(f"  ✗ {item['label']}")
-            lines.append(f"    {item['desc']}")
-        lines.append("")
+    safe_name = secure_filename(result.get("filename", "documento").rsplit(".", 1)[0] or "documento")
 
-    if result["warnings"]:
-        lines.append("ADVERTENCIAS")
-        lines.append("-" * 40)
-        for item in result["warnings"]:
-            lines.append(f"  ⚠ {item['label']}")
-            lines.append(f"    {item['desc']}")
-        lines.append("")
-
-    if result["ok"]:
-        lines.append("VERIFICACIONES CORRECTAS")
-        lines.append("-" * 40)
-        for item in result["ok"]:
-            lines.append(f"  ✓ {item['label']}")
-        lines.append("")
-
-    if result["meta"]:
-        lines.append("PROPIEDADES DEL DOCUMENTO")
-        lines.append("-" * 40)
-        for m in result["meta"]:
-            lines.append(f"  {m['k']:30s} {m['v']}")
-        lines.append("")
-
-    report_text = "\n".join(lines)
-
-    tmp_report = tempfile.NamedTemporaryFile(delete=False, suffix=".txt", mode="w", encoding="utf-8")
-    tmp_report.write(report_text)
-    tmp_report.close()
-    report_path = tmp_report.name
-
-    # Clean up temp file after response is sent
-    @app.after_this_request
-    def _cleanup(response):
-        try:
-            os.unlink(report_path)
-        except OSError:
-            pass
-        return response
-
-    safe_name = secure_filename(result["filename"].rsplit(".", 1)[0] or "documento")
-    return send_file(
-        report_path,
-        as_attachment=True,
-        download_name=f"docverify-{safe_name}.txt",
-        mimetype="text/plain",
+    from flask import Response
+    response = Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="docverify-{safe_name}.pdf"',
+            "Content-Length": str(len(pdf_bytes)),
+        },
     )
+    return response
 
 
 # ── Subscription helpers ──────────────────────────────────────────────────────

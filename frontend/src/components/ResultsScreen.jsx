@@ -1,4 +1,6 @@
 import { useState } from 'react';
+
+const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 import ScoreGauge from './ScoreGauge';
 import { IcoBack, IcoDownload, IcoCheck, IcoWarn, IcoError, IcoChevron } from './Icons';
 
@@ -185,44 +187,25 @@ export default function ResultsScreen({ file, result, onReset }) {
 
   const rec = getFinalRecommendation(r.score, r.critical.length, r.warnings.length);
 
-  const downloadReport = () => {
-    const lines = [
-      '='.repeat(60),
-      'INFORME DOCVERIFY — VERIFICACIÓN FORENSE DE DOCUMENTOS',
-      '='.repeat(60),
-      `Archivo:     ${r.filename}`,
-      `Tipo:        ${r.filetype}`,
-      `Tamaño:      ${r.filesize}`,
-      `Analizado:   ${r.scanned}`,
-      `Score:       ${r.score}/100`,
-      '',
-    ];
-    if (r.critical.length) {
-      lines.push('ALERTAS CRÍTICAS', '-'.repeat(40));
-      r.critical.forEach(i => { lines.push(`  ✗ ${i.label}`, `    ${i.desc}`); });
-      lines.push('');
+  const [downloading, setDownloading] = useState(false);
+
+  const downloadReport = async () => {
+    if (!r.id || downloading) return;
+    setDownloading(true);
+    try {
+      const res  = await fetch(`${API_BASE}/report/${r.id}`);
+      if (!res.ok) throw new Error('Error al generar informe');
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = `docverify-${r.filename.replace(/\.[^.]+$/, '')}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      // silently fail — el botón vuelve a estar disponible
     }
-    if (r.warnings.length) {
-      lines.push('ADVERTENCIAS', '-'.repeat(40));
-      r.warnings.forEach(i => { lines.push(`  ⚠ ${i.label}`, `    ${i.desc}`); });
-      lines.push('');
-    }
-    if (r.ok.length) {
-      lines.push('VERIFICACIONES CORRECTAS', '-'.repeat(40));
-      r.ok.forEach(i => { lines.push(`  ✓ ${i.label}`); });
-      lines.push('');
-    }
-    if (r.meta.length) {
-      lines.push('PROPIEDADES DEL DOCUMENTO', '-'.repeat(40));
-      r.meta.forEach(m => { lines.push(`  ${m.k.padEnd(28)} ${m.v}`); });
-    }
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `docverify-${r.filename.replace(/\.[^.]+$/, '')}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setDownloading(false);
   };
 
   return (
@@ -237,7 +220,9 @@ export default function ResultsScreen({ file, result, onReset }) {
         </div>
         <div className="res-btns">
           <button className="btn btn-ghost" onClick={onReset}><IcoBack /> Nuevo análisis</button>
-          <button className="btn btn-primary" onClick={downloadReport}><IcoDownload /> Descargar informe</button>
+          <button className="btn btn-primary" onClick={downloadReport} disabled={downloading || !r.id}>
+            <IcoDownload /> {downloading ? 'Generando PDF…' : 'Descargar informe PDF'}
+          </button>
         </div>
       </div>
 
