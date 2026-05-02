@@ -67,40 +67,47 @@ def _is_near_white(color: int) -> bool:
     return r >= WHITE_THRESHOLD and g >= WHITE_THRESHOLD and b >= WHITE_THRESHOLD
 
 
-def _is_dark_color(r: int, g: int, b: int) -> bool:
-    """True si el color es oscuro (luminancia < 80/255)."""
-    return (0.299 * r + 0.587 * g + 0.114 * b) < 80
-
-
-def _bg_is_dark_at(page, span_bbox: tuple) -> bool:
+def _bg_color_at(page, span_bbox: tuple) -> tuple[int, int, int]:
     """
-    Devuelve True si existe un fondo oscuro (rectángulo relleno) que cubra
-    al menos la mitad del área del span. Esto evita falsos positivos de
-    texto blanco sobre fondos negros o de color oscuro.
+    Devuelve el color (r, g, b) del fondo más prominente bajo span_bbox,
+    buscando el rectángulo relleno con mayor solapamiento en page.get_drawings().
+    Si no se encuentra ninguno, asume blanco (fondo por defecto del PDF).
     """
     try:
         span_rect = fitz.Rect(span_bbox)
         span_area = span_rect.get_area()
         if span_area <= 0:
-            return False
+            return (255, 255, 255)
+        best_overlap = 0.0
+        best_color: tuple[int, int, int] | None = None
         for d in page.get_drawings():
             fill = d.get("fill")
-            if fill is None:
-                continue
-            # fill es una tupla de floats 0-1 (RGB o CMYK)
-            if len(fill) >= 3:
-                r_f, g_f, b_f = fill[0], fill[1], fill[2]
-            else:
-                continue
-            if not _is_dark_color(int(r_f * 255), int(g_f * 255), int(b_f * 255)):
+            if not fill or len(fill) < 3:
                 continue
             draw_rect = fitz.Rect(d.get("rect", (0, 0, 0, 0)))
-            overlap = draw_rect & span_rect
-            if not overlap.is_empty and overlap.get_area() >= span_area * 0.45:
-                return True
+            overlap   = draw_rect & span_rect
+            if overlap.is_empty:
+                continue
+            area = overlap.get_area()
+            if area > best_overlap:
+                best_overlap = area
+                best_color   = (int(fill[0] * 255), int(fill[1] * 255), int(fill[2] * 255))
+        return best_color if best_color is not None else (255, 255, 255)
     except Exception:
-        pass
-    return False
+        return (255, 255, 255)
+
+
+def _color_distance(text_color: int, bg: tuple[int, int, int]) -> float:
+    """
+    Distancia euclidiana en espacio RGB entre el color del texto y el del fondo.
+    Máximo teórico ≈ 441 (negro vs blanco).
+    Valores < 50 indican contraste prácticamente nulo (texto invisible).
+    """
+    tr = (text_color >> 16) & 0xFF
+    tg = (text_color >> 8)  & 0xFF
+    tb =  text_color        & 0xFF
+    br, bg_g, bb = bg
+    return math.sqrt((tr - br) ** 2 + (tg - bg_g) ** 2 + (tb - bb) ** 2)
 
 
 def _quick_doc_type(doc) -> str:
@@ -277,10 +284,12 @@ def _signal_invisible_text(doc) -> dict:
                         reason = None
 
                         if _is_near_white(color):
-                            # Texto blanco sobre fondo oscuro es intencional, no oculto
-                            if _bg_is_dark_at(page, span.get("bbox", (0, 0, 0, 0))):
+                            # Solo alertar si el texto no contrasta con su fondo real.
+                            # Blanco sobre negro/azul/verde oscuro = visible = no alertar.
+                            bg = _bg_color_at(page, span.get("bbox", (0, 0, 0, 0)))
+                            if _color_distance(color, bg) >= 50:
                                 continue
-                            reason = f"texto en color blanco o casi-blanco (#{color:06X})"
+                            reason = "texto de color muy similar al fondo (prácticamente invisible)"
 
                         elif (origin[0] < page_rect.x0 - 15 or
                               origin[0] > page_rect.x1 + 15 or
