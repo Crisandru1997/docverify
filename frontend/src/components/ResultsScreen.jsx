@@ -203,6 +203,12 @@ function DeepAnalysisSection({ deep }) {
       </div>
 
       <div className="deep-stats">
+        {deep.doc_type_label && (
+          <div className="deep-stat">
+            <span className="deep-stat-label">Tipo de documento</span>
+            <span className="deep-stat-val">{deep.doc_type_label}</span>
+          </div>
+        )}
         <div className="deep-stat">
           <span className="deep-stat-label">Complejidad del archivo</span>
           <span className="deep-stat-val">{complexityLabel}</span>

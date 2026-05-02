@@ -2,25 +2,20 @@
 DocVerify — Análisis forense estructural profundo de PDFs.
 
 Técnicas implementadas:
+  0. Detección de tipo de documento (previo a todos los análisis)
+     Determina si el PDF es escaneado, nativo digital o mixto.
+     Ajusta todos los umbrales de análisis según el tipo.
+
   1. Huella digital binaria del software (coding style forensics)
-     Inspirado en Adhatarao & Lauradoux, "Robust PDF Files Forensics Using
-     Coding Style", 2022. Detecta el software real que generó el PDF
-     leyendo los patrones binarios, independientemente de la metadata.
-
-  2. Análisis de entropía binaria
-     Calcula la entropía de Shannon por stream (usando xref_stream_raw para
-     medir la complejidad del dato comprimido). Streams con entropía >7.8
-     bits/byte sin cifrado declarado pueden contener datos ocultos.
-
-  3. Detector de información residual
-     Cuenta marcadores %%EOF (cada uno = una capa de guardado incremental)
-     e identifica objetos huérfanos: objetos presentes en el binario pero
-     no accesibles desde el catálogo activo del PDF.
-
+  2. Análisis de entropía binaria (ajustado por tipo de documento)
+  3. Detector de información residual (saves incrementales, objetos huérfanos)
   4. Verificación de consistencia estructural
-     Cruza la versión declarada en el header con las características usadas,
-     compara el número de páginas y analiza anomalías en objetos /ObjStm
-     (Object Streams) que pueden ocultar contenido.
+
+CALIBRACIÓN DE UMBRALES:
+  - Documentos escaneados: entropía alta es NORMAL (imágenes JPEG comprimidas).
+    No se descuenta score por entropía en documentos escaneados.
+  - "Software no identificado" nunca descuenta puntos.
+  - Se descuenta solo ante anomalías reales, no características normales del tipo.
 """
 import math
 import os
@@ -34,38 +29,38 @@ except ImportError:
     _FITZ = False
 
 
-# ── Huella de software: patrones binarios conocidos ────────────────────────────
-# Cada herramienta deja marcas distintas en el binario del PDF.
+# ── Firmas de software ─────────────────────────────────────────────────────────
+
 _SIGNATURES: dict[str, list[bytes]] = {
     "Adobe Acrobat / Distiller": [
-        b"Adobe Acrobat", b"Adobe PDF Library",
-        b"Acrobat Distiller", b"PDFMaker",
+        b"Adobe Acrobat", b"Adobe PDF Library", b"Acrobat Distiller", b"PDFMaker",
     ],
     "Microsoft Word / Office": [
-        b"Microsoft Office Word", b"Microsoft Word",
-        b"Word.Document", b"wdOutputTypeDocPDF",
+        b"Microsoft Office Word", b"Microsoft Word", b"Word.Document", b"wdOutputTypeDocPDF",
     ],
-    "LibreOffice / OpenOffice": [
-        b"LibreOffice", b"OpenOffice.org", b"StarOffice",
-    ],
-    "macOS / Apple (Quartz)": [
-        b"Mac OS X", b"macOS", b"Quartz PDFContext", b"CoreGraphics",
-    ],
-    "Google Docs / Chrome (Skia)": [
-        b"Skia/", b"Google Docs",
-    ],
-    "GIMP": [b"GIMP"],
-    "Foxit": [b"Foxit"],
-    "iText / iTextSharp": [b"iText-", b"iTextSharp"],
-    "LaTeX / pdfTeX": [b"pdfTeX", b"LaTeX"],
-    "wkhtmltopdf": [b"wkhtmltopdf"],
-    "PDFCreator": [b"PDFCreator"],
-    "ReportLab": [b"ReportLab"],
-    "WeasyPrint / python-docx": [b"WeasyPrint", b"python-docx"],
+    "LibreOffice / OpenOffice": [b"LibreOffice", b"OpenOffice.org", b"StarOffice"],
+    "macOS / Apple (Quartz)":   [b"Mac OS X", b"macOS", b"Quartz PDFContext", b"CoreGraphics"],
+    "Google Docs / Chrome":     [b"Skia/", b"Google Docs"],
+    "GIMP":                     [b"GIMP"],
+    "Foxit":                    [b"Foxit"],
+    "iText / iTextSharp":       [b"iText-", b"iTextSharp"],
+    "LaTeX / pdfTeX":           [b"pdfTeX", b"LaTeX"],
+    "wkhtmltopdf":              [b"wkhtmltopdf"],
+    "PDFCreator":               [b"PDFCreator"],
+    "ReportLab":                [b"ReportLab"],
+    "WeasyPrint":               [b"WeasyPrint"],
+    # Aplicaciones de escaneo móvil / físico
+    "CamScanner":               [b"CamScanner", b"com.intsig"],
+    "Adobe Scan":               [b"Adobe Scan", b"Acrobat Capture"],
+    "Microsoft Lens":           [b"Microsoft Lens", b"Office Lens"],
+    "HP Smart / HP Scan":       [b"HP Smart", b"HP Scan"],
+    "ABBYY FineReader":         [b"ABBYY", b"FineReader", b"Readiris"],
 }
 
-# Adobe usa este comentario de alto-byte justo tras %PDF-x.x
-_ADOBE_HIGH_BYTE = b"\x25\xe2\xe3\xcf\xd3"
+_ADOBE_HIGH_BYTE = b"\x25\xe2\xe3\xcf\xd3"  # Comentario de alto-byte de Adobe
+
+# Nombres de apps de escaneo (subconjunto de _SIGNATURES)
+_SCANNER_APPS = {"CamScanner", "Adobe Scan", "Microsoft Lens", "HP Smart / HP Scan", "ABBYY FineReader"}
 
 
 # ── Entropía de Shannon ────────────────────────────────────────────────────────
@@ -77,9 +72,83 @@ def _entropy(data: bytes) -> float:
     return -sum((c / n) * math.log2(c / n) for c in Counter(data).values() if c > 0)
 
 
-# ── Análisis 1: Huella binaria del software ────────────────────────────────────
+# ── 0. Detección de tipo de documento ─────────────────────────────────────────
 
-def _binary_fingerprint(raw: bytes, meta_producer: str, meta_creator: str) -> dict:
+def _detect_doc_type(raw: bytes, doc) -> dict:
+    """
+    Detecta si el PDF es 'scanned', 'native' o 'mixed'.
+    Resultado influye en todos los umbrales de análisis posteriores.
+    """
+    # Detectar software de escaneo en el binario
+    scanner_software = [
+        name for name, patterns in _SIGNATURES.items()
+        if name in _SCANNER_APPS and any(p in raw for p in patterns)
+    ]
+
+    if doc is None:
+        doc_type = "scanned" if scanner_software else "unknown"
+        return {
+            "type": doc_type,
+            "label": _doc_type_label(doc_type),
+            "scanner_software": scanner_software,
+            "image_ratio": 1.0 if scanner_software else 0.0,
+        }
+
+    # Muestrear hasta 6 páginas para no bloquear en documentos grandes
+    sample = min(doc.page_count, 6)
+    if sample == 0:
+        doc_type = "scanned" if scanner_software else "unknown"
+        return {
+            "type": doc_type,
+            "label": _doc_type_label(doc_type),
+            "scanner_software": scanner_software,
+            "image_ratio": 0.0,
+        }
+
+    image_score = 0.0
+    for i in range(sample):
+        try:
+            page = doc[i]
+            text  = page.get_text().strip()
+            imgs  = page.get_images(full=False)
+            has_text   = len(text) > 80
+            has_images = len(imgs) > 0
+            if has_images and not has_text:
+                image_score += 1.0          # imagen pura (escaneada)
+            elif has_images and has_text:
+                image_score += 0.4          # mixta
+            # else: solo texto → 0
+        except Exception:
+            pass
+
+    image_ratio = image_score / sample
+
+    if scanner_software or image_ratio >= 0.65:
+        doc_type = "scanned"
+    elif image_ratio >= 0.25:
+        doc_type = "mixed"
+    else:
+        doc_type = "native"
+
+    return {
+        "type":             doc_type,
+        "label":            _doc_type_label(doc_type),
+        "scanner_software": scanner_software,
+        "image_ratio":      round(image_ratio, 2),
+    }
+
+
+def _doc_type_label(t: str) -> str:
+    return {
+        "scanned": "Documento escaneado (imágenes fotográficas)",
+        "native":  "Documento nativo digital",
+        "mixed":   "Documento mixto (texto digital + imágenes escaneadas)",
+    }.get(t, "Tipo no determinado")
+
+
+# ── 1. Huella binaria del software ────────────────────────────────────────────
+
+def _binary_fingerprint(raw: bytes, meta_producer: str, meta_creator: str, doc_type: str) -> dict:
     detected: list[str] = []
     for name, patterns in _SIGNATURES.items():
         if any(p in raw for p in patterns):
@@ -87,36 +156,55 @@ def _binary_fingerprint(raw: bytes, meta_producer: str, meta_creator: str) -> di
     if _ADOBE_HIGH_BYTE in raw and "Adobe Acrobat / Distiller" not in detected:
         detected.append("Adobe Acrobat (header binario)")
 
-    findings: list[dict] = []
-    deduction = 0
+    findings:  list[dict] = []
+    deduction: int        = 0
     meta_claim = (meta_producer or meta_creator or "").strip()
 
+    is_all_scanner = detected and all(d in _SCANNER_APPS for d in detected)
+
     if not detected:
+        # Sin huella reconocida — nunca penalizar, solo informar
+        if doc_type == "scanned":
+            msg = "No se identificó el software de escaneo en el binario, lo cual es normal: muchas apps de escaneo no dejan su marca en el archivo."
+        else:
+            msg = "No se encontraron marcas de software conocido en el binario del archivo. Puede haber sido generado con una herramienta poco común o personalizada."
         findings.append({
             "level": "ok",
-            "label": "Huella binaria: software no identificado",
-            "tech":  "No se detectaron patrones de software conocidos en el binario del archivo.",
-            "human": "El archivo no contiene marcas reconocibles de ningún programa específico. Puede ocurrir en documentos generados de forma personalizada o con herramientas poco comunes.",
+            "label": "Origen del software: no identificado",
+            "tech":  "No se detectaron patrones de software conocidos en el binario.",
+            "human": msg,
+        })
+    elif len(detected) == 1:
+        findings.append({
+            "level": "ok",
+            "label": f"Software de origen identificado: {detected[0]}",
+            "tech":  f"Patrones binarios exclusivos de {detected[0]} encontrados.",
+            "human": f"El archivo tiene la huella interna de {detected[0]}, coherente con un documento generado por ese software.",
         })
     else:
-        soft_str = ", ".join(detected)
-        if len(detected) == 1:
-            findings.append({
-                "level": "ok",
-                "label": f"Huella binaria consistente: {detected[0]}",
-                "tech":  f"Se encontraron patrones binarios exclusivos de {detected[0]} en el archivo.",
-                "human": f"La estructura interna del archivo tiene la huella característica de {detected[0]}. Esto es coherente con un documento generado por ese software.",
-            })
+        # Múltiples: para escaneados es normal (scanner + librería PDF)
+        if doc_type in ("scanned", "mixed") or is_all_scanner:
+            lvl = "ok"
+            msg = (
+                f"El archivo tiene marcas de {', '.join(detected)}. "
+                "Para documentos escaneados esto es habitual: la app de escaneo usa una librería PDF adicional para generar el archivo."
+            )
         else:
-            findings.append({
-                "level": "warning",
-                "label": f"Múltiples huellas de software ({len(detected)})",
-                "tech":  f"Patrones de varios programas detectados: {soft_str}.",
-                "human": "El archivo contiene marcas de más de un software. Esto puede ser normal si el documento fue creado en una aplicación y luego procesado por otra (por ejemplo, creado en Word y firmado con Adobe). No implica manipulación por sí solo, pero merece atención.",
-            })
+            lvl = "warning"
+            msg = (
+                f"El archivo contiene marcas de {', '.join(detected)}. "
+                "Puede ser normal si el documento fue creado en una aplicación y luego procesado por otra "
+                "(por ejemplo, generado en Word y firmado con Adobe). Por sí solo no indica manipulación."
+            )
+        findings.append({
+            "level": lvl,
+            "label": f"Software de origen: {len(detected)} programas detectados",
+            "tech":  f"Patrones de {', '.join(detected)} en el binario.",
+            "human": msg,
+        })
 
-    # Consistencia huella vs. metadata
-    if detected and meta_claim:
+    # Consistencia huella vs. metadata (solo si detectamos algo Y el doc no es escaneado)
+    if detected and meta_claim and doc_type != "scanned":
         meta_lower = meta_claim.lower()
         match = any(
             any(word in name.lower() for word in meta_lower.split() if len(word) > 3)
@@ -126,50 +214,88 @@ def _binary_fingerprint(raw: bytes, meta_producer: str, meta_creator: str) -> di
             deduction += 20
             findings.append({
                 "level": "critical",
-                "label": "Inconsistencia: software declarado ≠ huella binaria",
+                "label": "Contradicción: software declarado ≠ software real detectado",
                 "tech":  f"Metadata declara '{meta_claim}' pero la huella binaria apunta a: {', '.join(detected)}.",
-                "human": f"La metadata dice que el archivo fue creado con '{meta_claim}', pero los patrones internos del binario corresponden a otro software. Esta contradicción es una señal de alerta: puede indicar que los metadatos fueron alterados para disimular el verdadero origen del documento.",
+                "human": (
+                    f"La información del archivo dice que fue creado con '{meta_claim}', "
+                    "pero los patrones internos del binario corresponden a otro software. "
+                    "Esta contradicción puede indicar que los datos del documento fueron modificados para disimular su verdadero origen."
+                ),
             })
         else:
             findings.append({
                 "level": "ok",
-                "label": "Software declarado coincide con huella binaria",
-                "tech":  f"Los patrones binarios son consistentes con '{meta_claim}'.",
-                "human": f"El software indicado en la metadata ('{meta_claim}') coincide con los patrones internos del archivo. Esta coherencia es una señal positiva de autenticidad.",
+                "label": "El software declarado coincide con la huella interna",
+                "tech":  f"Patrones binarios consistentes con '{meta_claim}'.",
+                "human": (
+                    f"El software indicado en la información del archivo ('{meta_claim}') "
+                    "coincide con los patrones internos del binario. Buena señal de autenticidad."
+                ),
             })
 
     return {"detected": detected, "findings": findings, "deduction": deduction}
 
 
-# ── Análisis 2: Entropía binaria ───────────────────────────────────────────────
+# ── 2. Entropía binaria ────────────────────────────────────────────────────────
 
-def _entropy_analysis(raw: bytes, doc) -> dict:
-    findings: list[dict] = []
-    deduction = 0
+def _entropy_analysis(raw: bytes, doc, doc_type: str) -> dict:
+    """
+    Analiza la distribución de bytes del archivo.
+    Para documentos escaneados: entropía alta es normal (imágenes JPEG).
+    Para documentos nativos: entropía alta puede ser señal de contenido oculto.
+    """
+    findings:  list[dict] = []
+    deduction: int        = 0
     overall = _entropy(raw)
 
-    label = (
-        f"Entropía global alta ({overall:.2f} bits/byte)" if overall > 7.2
-        else f"Entropía global normal ({overall:.2f} bits/byte)" if overall > 5.5
-        else f"Entropía global baja ({overall:.2f} bits/byte)"
-    )
-    if overall > 7.2:
-        deduction += 8
+    if doc_type == "scanned":
+        # Escaneados: JPEG tiene entropía ~7.5-7.9 por definición. Es normal.
+        findings.append({
+            "level": "ok",
+            "label": f"Complejidad alta esperada en documento escaneado ({overall:.2f} bits/byte)",
+            "tech":  f"Entropía global: {overall:.2f}/8.00 bits/byte. Normal en PDFs con imágenes JPEG.",
+            "human": (
+                "El archivo tiene una distribución de bytes densa, lo cual es completamente normal "
+                "en documentos escaneados: las fotografías comprimidas en JPEG siempre generan alta complejidad binaria."
+            ),
+        })
+        # Para escaneados tampoco analizamos streams (todos serán imágenes JPEG con alta entropía)
+        return {"overall_entropy": round(overall, 3), "findings": findings, "deduction": 0}
+
+    if doc_type == "mixed":
+        warn_threshold = 7.5   # Más permisivo por las imágenes
+        stream_thresh  = 7.85
+        stream_ratio   = 0.5   # 50% de streams deben ser extremos para advertir
+        glob_deduct    = 4
+        stream_deduct  = 5
+    else:
+        # Nativo digital: umbrales estrictos
+        warn_threshold = 7.2
+        stream_thresh  = 7.8
+        stream_ratio   = 0.3
+        glob_deduct    = 6
+        stream_deduct  = 8
+
+    if overall > warn_threshold:
+        deduction += glob_deduct
         findings.append({
             "level": "warning",
-            "label": label,
-            "tech":  f"Entropía del archivo completo: {overall:.2f}/8.00 bits/byte. Valores >7.2 sugieren alta compresión o encriptación.",
-            "human": "El archivo tiene una distribución de bytes muy uniforme, característica del contenido encriptado o muy comprimido. Si el documento no declara estar cifrado, esto puede indicar datos ocultos dentro del archivo.",
+            "label": f"Distribución de bytes inusualmente alta ({overall:.2f} bits/byte)",
+            "tech":  f"Entropía global: {overall:.2f}/8.00 bits/byte. Umbral para doc {doc_type}: {warn_threshold}.",
+            "human": (
+                "El archivo tiene una distribución de bytes más uniforme de lo esperado para un documento generado digitalmente. "
+                "Puede indicar que contiene contenido fuertemente comprimido o potencialmente encriptado."
+            ),
         })
     else:
         findings.append({
             "level": "ok",
-            "label": label,
-            "tech":  f"Entropía del archivo: {overall:.2f}/8.00 bits/byte. Rango normal para documentos con texto.",
-            "human": "La distribución de bytes del archivo es normal para un documento de texto con posibles imágenes. No hay indicios de contenido encriptado o comprimido de forma sospechosa.",
+            "label": f"Distribución de bytes normal ({overall:.2f} bits/byte)",
+            "tech":  f"Entropía global: {overall:.2f}/8.00 bits/byte. Rango esperado para doc {doc_type}.",
+            "human": "La distribución de bytes del archivo es normal para un documento digital. No hay señales de contenido encriptado u oculto.",
         })
 
-    # Per-stream entropy via xref_stream_raw (measures compression complexity)
+    # Análisis por stream
     if doc is not None:
         high_ent, total_streams = 0, 0
         try:
@@ -179,110 +305,107 @@ def _entropy_analysis(raw: bytes, doc) -> dict:
                 total_streams += 1
                 try:
                     raw_stream = doc.xref_stream_raw(xref)
-                    if raw_stream and len(raw_stream) > 64:
-                        h = _entropy(raw_stream)
-                        if h > 7.8:
-                            high_ent += 1
+                    if raw_stream and len(raw_stream) > 64 and _entropy(raw_stream) > stream_thresh:
+                        high_ent += 1
                 except Exception:
                     pass
         except Exception:
             pass
 
-        if total_streams > 0 and high_ent > 0:
-            ratio = high_ent / total_streams
-            level = "critical" if ratio > 0.4 else "warning"
-            if level == "critical":
-                deduction += 15
-            elif level == "warning":
-                deduction += 5
-            findings.append({
-                "level": level,
-                "label": f"Streams con entropía extrema: {high_ent}/{total_streams}",
-                "tech":  f"{high_ent} de {total_streams} streams tienen entropía >7.8 bits/byte en su forma comprimida.",
-                "human": (
-                    f"{high_ent} de las {total_streams} secciones internas del archivo tienen una distribución de bytes casi perfectamente aleatoria incluso en su forma comprimida. "
-                    "Esto puede indicar contenido doblemente encriptado u oculto dentro de streams que no deberían estarlo."
-                ) if ratio > 0.4 else (
-                    f"{high_ent} sección{'es' if high_ent > 1 else ''} interna{'s' if high_ent > 1 else ''} del archivo "
-                    "presenta entropía inusualmente alta. Podría ser contenido legítimo (imágenes JPEG de alta calidad) o datos que merecen verificación."
-                ),
-            })
-        elif total_streams > 0:
-            findings.append({
-                "level": "ok",
-                "label": f"Entropía de streams normal ({total_streams} analizados)",
-                "tech":  f"Ninguno de los {total_streams} streams supera el umbral de 7.8 bits/byte.",
-                "human": f"Las {total_streams} secciones internas del archivo tienen entropía normal. No hay indicios de contenido encriptado u oculto en ninguna de ellas.",
-            })
+        if total_streams > 0:
+            ratio = high_ent / total_streams if total_streams > 0 else 0
+            if high_ent > 0 and ratio > stream_ratio:
+                deduction += stream_deduct
+                findings.append({
+                    "level": "warning",
+                    "label": f"{high_ent} de {total_streams} secciones con complejidad inusualmente alta",
+                    "tech":  f"{high_ent}/{total_streams} streams con entropía >{stream_thresh} (ratio: {ratio:.0%}).",
+                    "human": (
+                        f"{high_ent} secciones internas del archivo tienen una distribución de bytes "
+                        "casi perfectamente aleatoria incluso en su forma comprimida. "
+                        "Esto puede indicar contenido doblemente cifrado dentro de secciones que no deberían estarlo."
+                    ),
+                })
+            else:
+                findings.append({
+                    "level": "ok",
+                    "label": f"Complejidad interna de secciones: normal ({total_streams} analizadas)",
+                    "tech":  f"Ningún stream supera el umbral de {stream_thresh} bits/byte de forma significativa.",
+                    "human": f"Las {total_streams} secciones internas del archivo tienen complejidad normal. Sin indicios de contenido oculto en ninguna de ellas.",
+                })
 
     return {"overall_entropy": round(overall, 3), "findings": findings, "deduction": deduction}
 
 
-# ── Análisis 3: Información residual ──────────────────────────────────────────
+# ── 3. Información residual ────────────────────────────────────────────────────
 
-def _residual_analysis(raw: bytes, doc) -> dict:
-    findings: list[dict] = []
-    deduction = 0
+def _residual_analysis(raw: bytes, doc, doc_type: str) -> dict:
+    findings:  list[dict] = []
+    deduction: int        = 0
     eof_count = raw.count(b"%%EOF")
 
     if eof_count == 0:
         findings.append({
             "level": "warning",
-            "label": "Marcador EOF faltante",
+            "label": "Estructura de fin de archivo faltante",
             "tech":  "No se encontró el marcador %%EOF estándar.",
-            "human": "El archivo no tiene el marcador de fin de documento estándar. Puede ser una señal de archivo truncado o manipulado.",
+            "human": "El archivo no tiene el marcador estándar de fin de documento. Puede ser un archivo incompleto o dañado.",
         })
         deduction += 5
     elif eof_count == 1:
         findings.append({
             "level": "ok",
-            "label": "Una sola versión guardada",
-            "tech":  "Se encontró 1 marcador %%EOF: archivo sin revisiones incrementales.",
-            "human": "El documento tiene una sola capa de contenido, sin versiones anteriores guardadas dentro. Esto es la condición más limpia posible.",
+            "label": "Sin versiones anteriores dentro del archivo",
+            "tech":  "1 marcador %%EOF: sin revisiones incrementales.",
+            "human": "El documento tiene una sola capa de contenido, sin versiones anteriores guardadas dentro. Condición más limpia posible.",
         })
-    elif eof_count <= 3:
+    elif eof_count <= 4:
         findings.append({
-            "level": "warning",
-            "label": f"Datos de versiones anteriores presentes ({eof_count} revisiones)",
-            "tech":  f"{eof_count} marcadores %%EOF encontrados, indicando {eof_count} capas de guardado incremental.",
+            "level": "ok" if doc_type == "scanned" else "warning",
+            "label": f"{eof_count} versiones guardadas dentro del archivo",
+            "tech":  f"{eof_count} marcadores %%EOF: {eof_count} capas de guardado incremental.",
             "human": (
-                f"El archivo contiene {eof_count} capas de guardado. Las versiones anteriores del documento siguen presentes aunque hayan sido 'guardadas encima'. "
-                "Esto es normal en contratos con firma electrónica (cada firma agrega una capa), pero las capas anteriores pueden recuperarse."
+                f"El archivo contiene {eof_count} capas de guardado. "
+                "Esto es normal en documentos que han sido firmados electrónicamente o revisados varias veces: "
+                "cada firma o revisión agrega una capa, pero el contenido anterior sigue presente en el archivo."
             ),
         })
     else:
-        deduction += 15
+        # Más de 4 capas: inusual pero no necesariamente malicioso
+        deduction += 8
         findings.append({
-            "level": "critical",
-            "label": f"Alto número de revisiones acumuladas ({eof_count})",
-            "tech":  f"{eof_count} marcadores %%EOF: número inusualmente alto de saves incrementales.",
+            "level": "warning",
+            "label": f"Historial extenso: {eof_count} versiones acumuladas",
+            "tech":  f"{eof_count} marcadores %%EOF: número alto de saves incrementales.",
             "human": (
                 f"El archivo acumula {eof_count} versiones guardadas, lo cual es inusualmente alto. "
-                "Cada versión anterior sigue presente en el binario y puede recuperarse. "
-                "Esto puede indicar un historial extenso de ediciones o procesamiento automatizado."
+                "Cada versión anterior sigue presente dentro del archivo. "
+                "Puede indicar un historial extenso de ediciones o procesamiento automatizado repetido."
             ),
         })
 
-    # Formato de tabla de referencias
+    # Formato de tabla de referencias — solo informativo, sin penalización
     has_xref_stream = b"/XRef" in raw[:4096]
-    has_xref_table  = bool(re.search(rb"\nxref\s*\n|\r\nxref\r\n|\rxref\r", raw))
-
     if has_xref_stream:
         findings.append({
             "level": "ok",
-            "label": "Tabla de referencias: formato moderno (XRef stream)",
-            "tech":  "El PDF usa cross-reference streams (PDF 1.5+). Característico de herramientas modernas.",
-            "human": "El archivo usa el formato interno moderno para indexar sus objetos, consistente con software actual.",
+            "label": "Organización interna: formato actual",
+            "tech":  "El PDF usa cross-reference streams (PDF 1.5+).",
+            "human": "El archivo usa el formato interno moderno para organizar sus objetos, consistente con software actual.",
         })
-    elif has_xref_table:
-        findings.append({
-            "level": "ok",
-            "label": "Tabla de referencias: formato clásico (xref table)",
-            "tech":  "El PDF usa tabla xref tradicional.",
-            "human": "El archivo usa el formato clásico de indexación, consistente con software más antiguo o configuraciones de compatibilidad. No es problemático.",
-        })
+    else:
+        has_xref_table = bool(re.search(rb"\nxref\s*\n|\r\nxref\r\n|\rxref\r", raw))
+        if has_xref_table:
+            findings.append({
+                "level": "ok",
+                "label": "Organización interna: formato clásico",
+                "tech":  "El PDF usa tabla xref tradicional.",
+                "human": "El archivo usa el formato clásico de organización interna, normal en documentos más antiguos o con compatibilidad amplia.",
+            })
 
-    # Objetos huérfanos
+    # Objetos huérfanos — umbral ajustado según tipo de documento
+    # Los documentos complejos (formularios, firmas múltiples) tienen más objetos nulos normalmente
+    orphan_threshold = 40 if doc_type == "scanned" else 30
     if doc is not None:
         try:
             total_xref = doc.xref_length()
@@ -297,15 +420,16 @@ def _residual_analysis(raw: bytes, doc) -> dict:
 
             if total_xref > 1:
                 pct = orphans / (total_xref - 1) * 100
-                if pct > 25:
-                    deduction += 10
+                if pct > orphan_threshold:
+                    deduction += 6
                     findings.append({
                         "level": "warning",
-                        "label": f"Objetos huérfanos detectados ({orphans} de {total_xref - 1})",
-                        "tech":  f"{orphans} objetos ({pct:.0f}%) no tienen contenido activo en el árbol del documento.",
+                        "label": f"Elementos internos sin uso: {orphans} de {total_xref - 1}",
+                        "tech":  f"{orphans} objetos ({pct:.0f}%) son nulos o inactivos. Umbral: {orphan_threshold}%.",
                         "human": (
-                            f"El {pct:.0f}% de las estructuras internas del archivo están vacías o son nulas. "
-                            "Esto puede indicar contenido que fue eliminado visualmente pero sigue ocupando espacio en el archivo, o versiones anteriores de objetos que fueron reemplazados."
+                            f"El {pct:.0f}% de las estructuras internas del archivo no están en uso activo. "
+                            "Estas pueden ser versiones anteriores de contenido que fue reemplazado, "
+                            "o datos eliminados visualmente que siguen presentes en el binario."
                         ),
                     })
         except Exception:
@@ -314,43 +438,38 @@ def _residual_analysis(raw: bytes, doc) -> dict:
     return {"eof_count": eof_count, "findings": findings, "deduction": deduction}
 
 
-# ── Análisis 4: Consistencia estructural ──────────────────────────────────────
+# ── 4. Consistencia estructural ────────────────────────────────────────────────
 
 def _structural_consistency(raw: bytes, doc, meta_pages: str | None) -> dict:
-    findings: list[dict] = []
-    deduction = 0
+    findings:  list[dict] = []
+    deduction: int        = 0
 
     if doc is None:
         return {"findings": [], "deduction": 0}
 
-    # Versión PDF en header
+    # Versión PDF en header vs. características usadas
     m = re.match(rb"%PDF-(\d+\.\d+)", raw[:20])
     header_ver = m.group(1).decode() if m else None
 
     if header_ver:
-        try:
-            doc_ver = doc.pdf_version()
-        except Exception:
-            doc_ver = header_ver
-
-        # XRef streams requieren PDF ≥ 1.5
         if b"/XRef" in raw[:4096] and header_ver < "1.5":
             deduction += 10
             findings.append({
                 "level": "critical",
-                "label": f"Versión PDF {header_ver} incompatible con características usadas",
-                "tech":  f"El header declara PDF {header_ver} pero el archivo usa XRef streams (requiere 1.5+).",
+                "label": f"Versión del formato incompatible con su propio contenido (PDF {header_ver})",
+                "tech":  f"Header: PDF {header_ver}. Usa XRef streams que requieren 1.5+.",
                 "human": (
-                    f"El archivo dice ser PDF versión {header_ver}, pero usa características que solo existen en versiones más modernas. "
-                    "Esta inconsistencia técnica puede indicar que el header fue modificado manualmente."
+                    f"El archivo declara ser formato PDF versión {header_ver}, "
+                    "pero usa características que solo existen en versiones más modernas. "
+                    "Esta contradicción puede indicar que la versión fue modificada manualmente."
                 ),
             })
         else:
             findings.append({
                 "level": "ok",
-                "label": f"Versión PDF {header_ver} coherente",
-                "tech":  f"El header declara PDF {header_ver} y las características usadas son compatibles.",
-                "human": f"La versión del formato PDF declarada ({header_ver}) es coherente con la estructura interna del archivo.",
+                "label": f"Versión del formato compatible con su contenido (PDF {header_ver})",
+                "tech":  f"Header: PDF {header_ver}. Características usadas compatibles.",
+                "human": f"La versión del formato PDF declarada ({header_ver}) es coherente con lo que usa internamente.",
             })
 
     # Páginas: metadata vs. estructura real
@@ -362,53 +481,53 @@ def _structural_consistency(raw: bytes, doc, meta_pages: str | None) -> dict:
                 deduction += 25
                 findings.append({
                     "level": "critical",
-                    "label": "Número de páginas: metadata vs. estructura real no coinciden",
-                    "tech":  f"Metadata declara {declared} páginas; estructura real: {actual_pages}.",
+                    "label": f"El número de páginas declarado no coincide con el real ({declared} ≠ {actual_pages})",
+                    "tech":  f"Metadata: {declared} páginas. Estructura real: {actual_pages} páginas.",
                     "human": (
-                        f"La metadata dice que el documento tiene {declared} páginas, "
-                        f"pero la estructura del archivo muestra {actual_pages}. "
-                        "Esta es una de las inconsistencias más graves posibles: indica que los metadatos fueron alterados."
+                        f"La información del archivo dice que tiene {declared} páginas, "
+                        f"pero en realidad tiene {actual_pages}. "
+                        "Esta discrepancia es una señal de alerta grave: indica que la información del documento fue alterada."
                     ),
                 })
             else:
                 findings.append({
                     "level": "ok",
-                    "label": f"Número de páginas consistente ({actual_pages})",
-                    "tech":  f"Metadata y estructura coinciden: {actual_pages} páginas.",
-                    "human": "El número de páginas declarado en la metadata coincide exactamente con la estructura real del archivo.",
+                    "label": f"Número de páginas verificado: {actual_pages} páginas",
+                    "tech":  f"Metadata y estructura: {actual_pages} páginas. Consistente.",
+                    "human": "El número de páginas que figura en la información del documento coincide exactamente con la estructura real.",
                 })
     except Exception:
         pass
 
     # Estado de cifrado
     try:
-        raw_has_encrypt = b"/Encrypt" in raw
-        is_encrypted = doc.is_encrypted
-        if raw_has_encrypt and not is_encrypted:
-            deduction += 8
+        if b"/Encrypt" in raw and not doc.is_encrypted:
+            deduction += 5
             findings.append({
                 "level": "warning",
-                "label": "Diccionario de cifrado presente sin restricciones activas",
-                "tech":  "El archivo contiene /Encrypt en el binario pero doc.is_encrypted = False.",
-                "human": "El archivo tiene estructuras internas de cifrado pero no requiere contraseña ni tiene restricciones activas. Puede indicar que el cifrado fue removido sin limpiar correctamente la estructura.",
+                "label": "Rastros de protección anterior encontrados",
+                "tech":  "/Encrypt presente en binario pero is_encrypted = False.",
+                "human": (
+                    "El archivo tiene señales internas de que en algún momento tuvo protección por contraseña, "
+                    "pero actualmente no la tiene. Puede indicar que la protección fue removida sin limpiar completamente el archivo."
+                ),
             })
-        elif not raw_has_encrypt:
+        elif b"/Encrypt" not in raw:
             findings.append({
                 "level": "ok",
-                "label": "Sin cifrado — estado interno consistente",
-                "tech":  "No se encontraron estructuras /Encrypt. Estado limpio.",
-                "human": "El archivo no está cifrado y no contiene estructuras internas de cifrado. Estado completamente consistente.",
+                "label": "Sin protección por contraseña — estado limpio",
+                "tech":  "No se encontró /Encrypt en el binario.",
+                "human": "El archivo no tiene ni ha tenido protección por contraseña. Estado completamente limpio.",
             })
     except Exception:
         pass
 
-    # Object Streams: verificar /N declarado vs. objetos reales
+    # Object Streams: /N declarado vs. objetos reales
     obj_stm_anomalies = 0
     try:
         for xref in range(1, doc.xref_length()):
             try:
-                obj_type = doc.xref_get_key(xref, "Type")
-                if obj_type != "/ObjStm":
+                if doc.xref_get_key(xref, "Type") != "/ObjStm":
                     continue
                 declared_n_str = doc.xref_get_key(xref, "N")
                 if not declared_n_str:
@@ -416,7 +535,6 @@ def _structural_consistency(raw: bytes, doc, meta_pages: str | None) -> dict:
                 declared_n = int(declared_n_str)
                 stream_data = doc.xref_stream(xref)
                 if stream_data:
-                    # Count object definitions in decompressed stream
                     obj_refs = re.findall(rb"\d+\s+\d+\s+", stream_data[:4096])
                     if abs(len(obj_refs) - declared_n) > max(2, declared_n * 0.2):
                         obj_stm_anomalies += 1
@@ -426,23 +544,23 @@ def _structural_consistency(raw: bytes, doc, meta_pages: str | None) -> dict:
         pass
 
     if obj_stm_anomalies > 0:
-        deduction += obj_stm_anomalies * 8
+        deduction += min(obj_stm_anomalies * 8, 16)  # cap en 16
         findings.append({
             "level": "critical",
-            "label": f"Object Streams con conteo inconsistente ({obj_stm_anomalies})",
-            "tech":  f"{obj_stm_anomalies} Object Streams con /N declarado que no coincide con los objetos reales contenidos.",
+            "label": f"Organización interna del archivo: {obj_stm_anomalies} contenedor{'es' if obj_stm_anomalies > 1 else ''} con estructura anómala",
+            "tech":  f"{obj_stm_anomalies} Object Streams con /N declarado ≠ objetos reales.",
             "human": (
-                f"{obj_stm_anomalies} contenedor{'es' if obj_stm_anomalies > 1 else ''} comprimido{'s' if obj_stm_anomalies > 1 else ''} de objetos "
-                "declarando un número de elementos diferente al que realmente contienen. "
-                "Esta es una anomalía estructural seria: puede ser un intento de ocultar objetos adicionales dentro de streams comprimidos."
+                f"{obj_stm_anomalies} contenedor{'es' if obj_stm_anomalies > 1 else ''} interno{'s' if obj_stm_anomalies > 1 else ''} del archivo "
+                "declaran tener un número de elementos diferente al que realmente contienen. "
+                "Esta anomalía puede indicar un intento de ocultar objetos adicionales dentro de secciones comprimidas."
             ),
         })
     elif not doc.is_encrypted:
         findings.append({
             "level": "ok",
-            "label": "Object Streams estructuralmente coherentes",
-            "tech":  "Los Object Streams revisados tienen conteos /N consistentes.",
-            "human": "Los contenedores comprimidos de objetos internos del archivo declaran correctamente cuántos objetos contienen. No hay anomalías en su estructura.",
+            "label": "Organización interna del archivo: sin anomalías",
+            "tech":  "Object Streams revisados con /N consistentes.",
+            "human": "Los contenedores internos del archivo declaran correctamente su contenido. No hay anomalías estructurales.",
         })
 
     return {"findings": findings, "deduction": deduction}
@@ -451,10 +569,6 @@ def _structural_consistency(raw: bytes, doc, meta_pages: str | None) -> dict:
 # ── API pública ────────────────────────────────────────────────────────────────
 
 def analyze_deep(path: str, filename: str, analysis_result: dict | None = None) -> dict | None:
-    """
-    Ejecuta los 4 análisis forenses estructurales sobre un archivo PDF.
-    Devuelve None si el archivo no es PDF o si PyMuPDF no está disponible.
-    """
     ext = os.path.splitext(filename)[1].lower()
     if ext != ".pdf":
         return None
@@ -474,10 +588,9 @@ def analyze_deep(path: str, filename: str, analysis_result: dict | None = None) 
         except Exception:
             pass
 
-    # Extraer software y páginas de la metadata para comparar
+    # Metadata del análisis previo
     meta_list = (analysis_result or {}).get("meta") or []
     meta_dict = {m.get("k", ""): m.get("v", "") for m in meta_list}
-
     fitz_meta = {}
     if doc:
         try:
@@ -487,12 +600,16 @@ def analyze_deep(path: str, filename: str, analysis_result: dict | None = None) 
 
     meta_producer = meta_dict.get("Generado por") or fitz_meta.get("producer", "")
     meta_creator  = meta_dict.get("Aplicación")   or fitz_meta.get("creator", "")
-    meta_pages    = meta_dict.get("Páginas")       or meta_dict.get("Páginas")
+    meta_pages    = meta_dict.get("Páginas")
 
-    # Ejecutar los 4 análisis
-    fp   = _binary_fingerprint(raw, meta_producer, meta_creator)
-    ent  = _entropy_analysis(raw, doc)
-    res  = _residual_analysis(raw, doc)
+    # ── Paso 0: Detectar tipo de documento ──
+    doc_info = _detect_doc_type(raw, doc)
+    doc_type = doc_info["type"]
+
+    # ── Ejecutar los 4 análisis con el tipo detectado ──
+    fp   = _binary_fingerprint(raw, meta_producer, meta_creator, doc_type)
+    ent  = _entropy_analysis(raw, doc, doc_type)
+    res  = _residual_analysis(raw, doc, doc_type)
     cons = _structural_consistency(raw, doc, meta_pages)
 
     if doc:
@@ -503,7 +620,7 @@ def analyze_deep(path: str, filename: str, analysis_result: dict | None = None) 
 
     total_deduction = min(
         fp["deduction"] + ent["deduction"] + res["deduction"] + cons["deduction"],
-        35,  # cap: el análisis estructural no puede deducir más de 35 puntos
+        35,
     )
     all_findings = fp["findings"] + ent["findings"] + res["findings"] + cons["findings"]
 
@@ -518,11 +635,13 @@ def analyze_deep(path: str, filename: str, analysis_result: dict | None = None) 
         verdict, verdict_label = "clean",      "Estructura coherente"
 
     return {
-        "verdict":          verdict,
-        "verdict_label":    verdict_label,
-        "score_deduction":  total_deduction,
-        "overall_entropy":  ent["overall_entropy"],
+        "verdict":           verdict,
+        "verdict_label":     verdict_label,
+        "score_deduction":   total_deduction,
+        "overall_entropy":   ent["overall_entropy"],
         "detected_software": fp["detected"],
-        "eof_count":        res["eof_count"],
-        "findings":         all_findings,
+        "eof_count":         res["eof_count"],
+        "doc_type":          doc_type,
+        "doc_type_label":    doc_info["label"],
+        "findings":          all_findings,
     }
