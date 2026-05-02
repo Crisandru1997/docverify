@@ -67,6 +67,42 @@ def _is_near_white(color: int) -> bool:
     return r >= WHITE_THRESHOLD and g >= WHITE_THRESHOLD and b >= WHITE_THRESHOLD
 
 
+def _is_dark_color(r: int, g: int, b: int) -> bool:
+    """True si el color es oscuro (luminancia < 80/255)."""
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 80
+
+
+def _bg_is_dark_at(page, span_bbox: tuple) -> bool:
+    """
+    Devuelve True si existe un fondo oscuro (rectángulo relleno) que cubra
+    al menos la mitad del área del span. Esto evita falsos positivos de
+    texto blanco sobre fondos negros o de color oscuro.
+    """
+    try:
+        span_rect = fitz.Rect(span_bbox)
+        span_area = span_rect.get_area()
+        if span_area <= 0:
+            return False
+        for d in page.get_drawings():
+            fill = d.get("fill")
+            if fill is None:
+                continue
+            # fill es una tupla de floats 0-1 (RGB o CMYK)
+            if len(fill) >= 3:
+                r_f, g_f, b_f = fill[0], fill[1], fill[2]
+            else:
+                continue
+            if not _is_dark_color(int(r_f * 255), int(g_f * 255), int(b_f * 255)):
+                continue
+            draw_rect = fitz.Rect(d.get("rect", (0, 0, 0, 0)))
+            overlap = draw_rect & span_rect
+            if not overlap.is_empty and overlap.get_area() >= span_area * 0.45:
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def _quick_doc_type(doc) -> str:
     """Detección rápida de tipo de documento para ajustar umbrales."""
     if doc is None:
@@ -241,6 +277,9 @@ def _signal_invisible_text(doc) -> dict:
                         reason = None
 
                         if _is_near_white(color):
+                            # Texto blanco sobre fondo oscuro es intencional, no oculto
+                            if _bg_is_dark_at(page, span.get("bbox", (0, 0, 0, 0))):
+                                continue
                             reason = f"texto en color blanco o casi-blanco (#{color:06X})"
 
                         elif (origin[0] < page_rect.x0 - 15 or
