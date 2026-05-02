@@ -22,14 +22,27 @@ const UNDER_CONSTRUCTION = true;
 
 function UnderConstructionScreen() {
   return (
-    <div className="login-wrap fade-up" style={{ maxWidth: 640, margin: '48px auto', textAlign: 'center' }}>
-      <h1 style={{ marginBottom: 12 }}>Estamos en modo construccion</h1>
-      <p style={{ color: 'var(--fg-2)', marginBottom: 8 }}>
-        DocVerify esta recibiendo mejoras. Volvemos pronto.
-      </p>
-      <p style={{ color: 'var(--fg-2)', fontSize: 14 }}>
-        Si necesitas soporte, usa el correo de contacto o vuelve mas tarde.
-      </p>
+    <div className="construction-page fade-up">
+      <div className="construction-bg" aria-hidden="true" />
+      <section className="construction-card">
+        <span className="construction-eyebrow">Mantenimiento programado</span>
+        <h1>Estamos en modo construccion</h1>
+        <p>
+          DocVerify esta recibiendo mejoras de interfaz y rendimiento.
+          Estamos trabajando para volver con una experiencia mas solida.
+        </p>
+
+        <div className="construction-points">
+          <div className="construction-point">Mejoras en analisis y tiempos de respuesta</div>
+          <div className="construction-point">Refuerzo de estabilidad en produccion</div>
+          <div className="construction-point">Ajustes visuales de la experiencia principal</div>
+        </div>
+
+        <div className="construction-actions">
+          <a className="btn btn-primary" href="mailto:soporte@docverify.cl">Contactar soporte</a>
+          <span className="construction-note">Volvemos pronto. Gracias por la paciencia.</span>
+        </div>
+      </section>
     </div>
   );
 }
@@ -188,13 +201,15 @@ function AppShell() {
     );
   }
 
+  if (UNDER_CONSTRUCTION) {
+    return <UnderConstructionScreen />;
+  }
+
   return (
     <div className="shell">
       <Nav />
       <main className={`main${isPublicLanding ? ' main--landing' : ''}`}>
-        {UNDER_CONSTRUCTION ? (
-          <UnderConstructionScreen />
-        ) : confirming ? (
+        {confirming ? (
           <div className="login-wrap fade-up">
             <div className="spinner" />
             <p style={{ color: 'var(--fg-2)', fontSize: '14px' }}>Activando tu Plan Pro…</p>

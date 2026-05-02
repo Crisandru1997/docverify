@@ -341,6 +341,114 @@ body {
 
 .fade-up { animation: fadeUp 0.35s ease both; }
 
+/* ── Under construction ─────────────────────────── */
+.construction-page {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  overflow: hidden;
+  background:
+    radial-gradient(1100px 600px at 10% -10%, oklch(63% 0.22 232 / 0.20), transparent 62%),
+    radial-gradient(1000px 540px at 90% 0%, oklch(72% 0.16 70 / 0.12), transparent 64%),
+    linear-gradient(180deg, oklch(9% 0.015 255), oklch(10% 0.018 255));
+}
+
+.construction-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.28;
+  background-image:
+    linear-gradient(oklch(90% 0 0 / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(90% 0 0 / 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at center, black 45%, transparent 92%);
+}
+
+.construction-card {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 100%);
+  background: linear-gradient(180deg, oklch(15% 0.020 255 / 0.86), oklch(12% 0.018 255 / 0.92));
+  border: 1px solid var(--border-2);
+  border-radius: 22px;
+  padding: clamp(24px, 4vw, 42px);
+  box-shadow:
+    0 24px 90px oklch(0% 0 0 / 0.50),
+    inset 0 1px 0 oklch(100% 0 0 / 0.08);
+}
+
+.construction-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.construction-eyebrow::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--warning);
+  box-shadow: 0 0 12px var(--warning);
+}
+
+.construction-card h1 {
+  font-size: clamp(34px, 5vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  margin-bottom: 14px;
+}
+
+.construction-card p {
+  font-size: clamp(15px, 2vw, 18px);
+  line-height: 1.75;
+  color: var(--fg-2);
+  max-width: 60ch;
+  margin-bottom: 24px;
+}
+
+.construction-points {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+.construction-point {
+  background: oklch(63% 0.22 232 / 0.10);
+  border: 1px solid var(--accent-bdr);
+  color: var(--fg);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 14px;
+}
+
+.construction-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.construction-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .construction-page { padding: 16px; }
+  .construction-card { border-radius: 16px; }
+  .construction-actions { flex-direction: column; align-items: flex-start; }
+}
+
 /* ── Nav user ────────────────────────────────────── */
 .nav-user-btn { display: flex; align-items: center; gap: 8px; }
 .nav-user-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
