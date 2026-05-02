@@ -19,6 +19,7 @@ from supabase import create_client
 from werkzeug.utils import secure_filename
 
 from analyzers import analyze_file
+from analyzers.content_manipulation import analyze_content_manipulation
 from analyzers.deep_forensics import analyze_deep
 from analyzers.veryfi_analyzer import analyze_with_veryfi
 from comparator import compare_documents
@@ -157,6 +158,17 @@ def _merge_deep(result: dict, deep: dict | None) -> dict:
     return result
 
 
+def _merge_content(result: dict, content: dict | None) -> dict:
+    """Integra los resultados de detección de manipulación de contenido."""
+    result["content_analysis"] = content
+    if not content:
+        return result
+    deduction = content.get("score_deduction", 0)
+    if deduction:
+        result["score"] = max(0, result["score"] - deduction)
+    return result
+
+
 def _merge_veryfi(result: dict, veryfi: dict | None) -> dict:
     if not veryfi:
         result["ai_analysis"] = None
@@ -241,17 +253,19 @@ def upload():
         tmp_path = tmp.name
 
     try:
-        with ThreadPoolExecutor(max_workers=3) as executor:
-            fut_main   = executor.submit(analyze_file, tmp_path, safe_name)
-            fut_veryfi = executor.submit(analyze_with_veryfi, tmp_path)
-            fut_deep   = executor.submit(analyze_deep, tmp_path, safe_name, None)
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            fut_main    = executor.submit(analyze_file, tmp_path, safe_name)
+            fut_veryfi  = executor.submit(analyze_with_veryfi, tmp_path)
+            fut_deep    = executor.submit(analyze_deep, tmp_path, safe_name, None)
+            fut_content = executor.submit(analyze_content_manipulation, tmp_path, safe_name, None)
 
-        result = fut_main.result()
-        veryfi = fut_veryfi.result()
-        deep   = fut_deep.result()
-        result = _merge_veryfi(result, veryfi)
-        # Deep forensics se mezcla después de veryfi para que la deducción sea sobre score ya ajustado
-        result = _merge_deep(result, deep)
+        result  = fut_main.result()
+        veryfi  = fut_veryfi.result()
+        deep    = fut_deep.result()
+        content = fut_content.result()
+        result  = _merge_veryfi(result, veryfi)
+        result  = _merge_deep(result, deep)
+        result  = _merge_content(result, content)
 
         supabase_client.table("analyses").insert({"id": file_id, "user_id": user_id, **result}).execute()
     except Exception:

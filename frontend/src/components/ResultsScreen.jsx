@@ -252,6 +252,76 @@ function DeepAnalysisSection({ deep }) {
   );
 }
 
+// ── Detección de Manipulación de Contenido ────────────────────────────────────
+
+function ContentManipulationSection({ content }) {
+  const VERDICT_STYLE = {
+    clean:       { color: 'var(--success)', bg: 'var(--success-bg)' },
+    suspicious:  { color: 'var(--warning)', bg: 'var(--warning-bg)' },
+    manipulated: { color: 'var(--danger)',  bg: 'var(--danger-bg)'  },
+  };
+  const vs = VERDICT_STYLE[content.verdict] ?? VERDICT_STYLE.suspicious;
+
+  const allFindings = [
+    ...(content.font_mixing?.findings   || []),
+    ...(content.invisible_text?.findings || []),
+    ...(content.ocr_layer?.findings     || []),
+  ].sort((a, b) => {
+    const order = { critical: 0, warning: 1, ok: 2 };
+    return (order[a.level] ?? 2) - (order[b.level] ?? 2);
+  });
+
+  return (
+    <div className="section deep-section">
+      <div className="deep-header">
+        <div>
+          <span className="deep-eyebrow">Verificación de contenido</span>
+          <div className="sec-title" style={{ marginBottom: 0 }}>Detección de Manipulación de Contenido</div>
+        </div>
+        <span className="deep-verdict-badge" style={{ color: vs.color, background: vs.bg }}>
+          {content.verdict_label}
+        </span>
+      </div>
+
+      {content.score_deduction > 0 && (
+        <div className="deep-stats">
+          <div className="deep-stat">
+            <span className="deep-stat-label">Efecto en el score</span>
+            <span className="deep-stat-val" style={{ color: 'var(--danger)' }}>
+              Reduce el score en {content.score_deduction} puntos
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="alert-items">
+        {allFindings.length === 0 ? (
+          <div className="aitem g">
+            <div className="aitem-ico"><IcoCheck /></div>
+            <div>
+              <div className="aitem-label">Sin indicios de manipulación de contenido</div>
+              <div className="aitem-desc">No se detectaron fuentes mezcladas, texto oculto ni inconsistencias en la capa de texto del documento.</div>
+            </div>
+          </div>
+        ) : (
+          allFindings.map((f, i) => {
+            const cls  = f.level === 'critical' ? 'r' : f.level === 'warning' ? 'y' : 'g';
+            const Icon = f.level === 'critical' ? IcoError : f.level === 'warning' ? IcoWarn : IcoCheck;
+            return (
+              <div key={i} className={`aitem ${cls}`}>
+                <div className="aitem-ico"><Icon /></div>
+                <div>
+                  <div className="aitem-label">{f.human}</div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function ResultsScreen({ file, result, onReset }) {
   const [open, setOpen] = useState(false);
   const r = result;
@@ -388,6 +458,10 @@ export default function ResultsScreen({ file, result, onReset }) {
 
       {r.deep_analysis && (
         <DeepAnalysisSection deep={r.deep_analysis} />
+      )}
+
+      {r.content_analysis && (
+        <ContentManipulationSection content={r.content_analysis} />
       )}
 
       {r.ai_analysis && (
