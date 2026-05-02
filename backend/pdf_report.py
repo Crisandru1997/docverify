@@ -1,192 +1,200 @@
 """
-DocVerify — Generador de informe PDF profesional
-Usa ReportLab (sin dependencias de sistema).
+DocVerify — Informe PDF profesional.
+Diseno limpio: fondo blanco, texto negro, colores solo en badges y titulos.
+Requiere: reportlab>=4.0
 """
 from io import BytesIO
 
+from reportlab.lib.colors import HexColor, white
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.colors import HexColor
-from reportlab.lib.units import cm
-from reportlab.lib.enums import TA_LEFT, TA_CENTER
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
 from reportlab.platypus import (
-    BaseDocTemplate, PageTemplate, Frame,
-    Paragraph, Spacer, Table, TableStyle, Flowable,
-    KeepTogether,
+    BaseDocTemplate, Frame, KeepTogether,
+    PageBreak, PageTemplate, Paragraph, Spacer,
+    Table, TableStyle,
 )
+from reportlab.platypus.flowables import Flowable
 
-# ── Colores (mapeados desde las variables CSS OKLCH de DocVerify) ──────────
+# ── Paleta de colores (fondo blanco) ──────────────────────────────────────────
 
-C_BG         = HexColor('#0d1020')
-C_SURFACE    = HexColor('#141828')
-C_SURFACE2   = HexColor('#1c2238')
-C_BORDER     = HexColor('#252b42')
-C_ACCENT     = HexColor('#3b7fe8')
-C_FG         = HexColor('#e8eaf4')
-C_FG2        = HexColor('#b0b5cc')
-C_MUTED      = HexColor('#687090')
-C_SUCCESS    = HexColor('#22c55e')
-C_WARNING    = HexColor('#f59e0b')
-C_DANGER     = HexColor('#ef4444')
-C_SUCCESS_BG = HexColor('#0f2a18')
-C_WARNING_BG = HexColor('#2a1e08')
-C_DANGER_BG  = HexColor('#2a0e0e')
-C_ACCENT_BG  = HexColor('#0e1e3a')
+C_WHITE     = HexColor('#ffffff')
+C_BG        = HexColor('#f8fafc')   # fondo de tablas
+C_SURFACE   = HexColor('#f1f5f9')   # filas alternas
+C_BORDER    = HexColor('#e2e8f0')   # bordes
+C_TEXT      = HexColor('#0f172a')   # texto principal
+C_TEXT2     = HexColor('#334155')   # texto secundario
+C_MUTED     = HexColor('#64748b')   # texto atenuado
+C_ACCENT    = HexColor('#2563eb')   # azul DocVerify
+C_ACCENT_L  = HexColor('#eff6ff')   # fondo azul suave
+C_SUCCESS   = HexColor('#15803d')
+C_SUCCESS_L = HexColor('#f0fdf4')
+C_WARNING   = HexColor('#b45309')
+C_WARNING_L = HexColor('#fffbeb')
+C_DANGER    = HexColor('#b91c1c')
+C_DANGER_L  = HexColor('#fef2f2')
+C_DARK      = HexColor('#0f172a')   # header
 
-# ── Dimensiones ────────────────────────────────────────────────────────────
+# ── Dimensiones ────────────────────────────────────────────────────────────────
 
-PW, PH    = A4                  # 595 × 842 pt
-MARGIN    = 1.8 * cm
-HEADER_H  = 1.75 * cm
-FOOTER_H  = 1.1 * cm
-CW        = PW - 2 * MARGIN    # ancho útil de contenido
+PW, PH  = A4                # 595 × 842 pt
+MARGIN  = 1.8 * cm
+HDR_H   = 1.6 * cm
+FTR_H   = 1.0 * cm
+CW      = PW - 2 * MARGIN  # ancho util de contenido
 
-# ── Estilos de párrafo ─────────────────────────────────────────────────────
+
+# ── Estilos de parrafo ─────────────────────────────────────────────────────────
 
 def _ps(name='_', **kw):
-    defaults = dict(fontName='Helvetica', fontSize=10, textColor=C_FG2,
-                    leading=15, spaceBefore=0, spaceAfter=0)
-    defaults.update(kw)
-    return ParagraphStyle(name, **defaults)
+    base = dict(fontName='Helvetica', fontSize=10, textColor=C_TEXT,
+                leading=15, spaceBefore=0, spaceAfter=0)
+    base.update(kw)
+    return ParagraphStyle(name, **base)
 
-P_H1    = _ps('h1', fontName='Helvetica-Bold', fontSize=17, textColor=C_FG,
-               leading=22, spaceBefore=6, spaceAfter=4)
-P_H2    = _ps('h2', fontName='Helvetica-Bold', fontSize=12, textColor=C_FG,
-               leading=18, spaceBefore=14, spaceAfter=6)
-P_BODY  = _ps('body', fontSize=10, textColor=C_FG2, leading=16)
-P_SMALL = _ps('small', fontSize=8.5, textColor=C_MUTED, leading=13)
-P_MONO  = _ps('mono', fontName='Courier', fontSize=9, textColor=C_FG2, leading=14)
+P_H1   = _ps('h1', fontName='Helvetica-Bold', fontSize=18, textColor=C_TEXT,
+              leading=24, spaceAfter=4)
+P_H2   = _ps('h2', fontName='Helvetica-Bold', fontSize=13, textColor=C_TEXT,
+              leading=19, spaceBefore=20, spaceAfter=8)
+P_BODY = _ps('body',  fontSize=10, textColor=C_TEXT2, leading=16)
+P_MUTE = _ps('mute',  fontSize=9,  textColor=C_MUTED, leading=14,
+              spaceBefore=4, spaceAfter=4)
 
-# ── Flowable: tarjeta de score ─────────────────────────────────────────────
+
+# ── Flowable: tarjeta de score ─────────────────────────────────────────────────
 
 class ScoreCard(Flowable):
-    """Dibuja la tarjeta grande de score usando canvas directo."""
-
-    HEIGHT = 2.9 * cm
+    HEIGHT = 2.8 * cm
 
     def __init__(self, score: int):
         super().__init__()
-        self.score = score
+        self.score  = score
         self.width  = CW
         self.height = self.HEIGHT
 
-    @property
-    def _score_meta(self):
+    def _meta(self):
         s = self.score
-        if s >= 80:
-            return C_SUCCESS, C_SUCCESS_BG, 'Confiable'
-        if s >= 60:
-            return C_WARNING, C_WARNING_BG, 'Revision recomendada'
-        return C_DANGER, C_DANGER_BG, 'No confiable'
+        if s >= 75: return C_SUCCESS, C_SUCCESS_L, 'Confiable'
+        if s >= 50: return C_WARNING, C_WARNING_L, 'Revision recomendada'
+        return C_DANGER, C_DANGER_L, 'No confiable'
 
     def draw(self):
-        c   = self.canv
-        col, bg, label = self._score_meta
+        cv = self.canv
+        col, bg, label = self._meta()
         w, h = self.width, self.height
 
-        # Fondo de la tarjeta
-        c.setFillColor(C_SURFACE)
-        c.roundRect(0, 0, w, h, 8, fill=1, stroke=0)
+        # Fondo de tarjeta con borde
+        cv.setFillColor(C_BG)
+        cv.setStrokeColor(C_BORDER)
+        cv.setLineWidth(0.8)
+        cv.roundRect(0, 0, w, h, 6, fill=1, stroke=1)
 
-        # Borde izquierdo de color
-        c.setFillColor(col)
-        c.rect(0, 0, 4, h, fill=1, stroke=0)
+        # Franja de color lateral
+        cv.setFillColor(col)
+        cv.roundRect(0, 0, 5, h, 3, fill=1, stroke=0)
 
-        # Número grande del score
-        num_x = 1.4 * cm
-        num_y = 0.45 * cm
-        c.setFillColor(col)
-        c.setFont('Helvetica-Bold', 46)
-        c.drawString(num_x, num_y, str(self.score))
+        # Numero grande del score
+        cv.setFillColor(col)
+        cv.setFont('Helvetica-Bold', 46)
+        cv.drawString(1.3*cm, 0.45*cm, str(self.score))
 
-        # "/100" junto al número
-        num_w = len(str(self.score)) * 27
-        c.setFillColor(C_MUTED)
-        c.setFont('Helvetica', 14)
-        c.drawString(num_x + num_w + 4, num_y + 6, '/100')
+        # "/100" junto al numero
+        offset_x = 1.3*cm + len(str(self.score)) * 27
+        cv.setFillColor(C_MUTED)
+        cv.setFont('Helvetica', 12)
+        cv.drawString(offset_x + 2, 0.65*cm, '/100')
 
-        # Badge de texto (label)
-        badge_w = len(label) * 6.5 + 18
-        badge_x = num_x
-        badge_y = num_y + 1.75 * cm
-        c.setFillColor(bg)
-        c.roundRect(badge_x, badge_y, badge_w, 17, 4, fill=1, stroke=0)
-        c.setFillColor(col)
-        c.setFont('Helvetica-Bold', 8.5)
-        c.drawString(badge_x + 9, badge_y + 4.5, label)
+        # Badge de veredicto
+        badge_w = len(label) * 6.5 + 22
+        bx, by  = 1.3*cm, h - 1.1*cm
+        cv.setFillColor(bg)
+        cv.setStrokeColor(col)
+        cv.setLineWidth(0.6)
+        cv.roundRect(bx, by, badge_w, 17, 4, fill=1, stroke=1)
+        cv.setFillColor(col)
+        cv.setFont('Helvetica-Bold', 8)
+        cv.drawString(bx + 11, by + 5, label)
 
-        # ── Barra de progreso (lado derecho) ──
-        bar_x = CW * 0.46
-        bar_y = h / 2 - 3
-        bar_w = CW * 0.50
-        bar_h = 7
+        # Barra de progreso (lado derecho)
+        bx2 = CW * 0.45
+        by2 = h / 2 - 4
+        bw  = CW * 0.50
+        bh  = 8
 
-        # Etiqueta "Score de autenticidad"
-        c.setFillColor(C_MUTED)
-        c.setFont('Helvetica', 8)
-        c.drawString(bar_x, bar_y + bar_h + 7, 'Score de autenticidad')
+        cv.setFillColor(C_MUTED)
+        cv.setFont('Helvetica', 8)
+        cv.drawString(bx2, by2 + bh + 9, 'Indice de confianza del documento')
 
-        # Porcentaje a la derecha
-        c.setFillColor(col)
-        c.setFont('Helvetica-Bold', 11)
-        c.drawRightString(bar_x + bar_w, bar_y + bar_h + 6, f'{self.score}%')
+        cv.setFillColor(col)
+        cv.setFont('Helvetica-Bold', 11)
+        cv.drawRightString(bx2 + bw, by2 + bh + 8, f'{self.score}%')
 
-        # Fondo de la barra
-        c.setFillColor(C_BORDER)
-        c.roundRect(bar_x, bar_y, bar_w, bar_h, 3, fill=1, stroke=0)
+        cv.setFillColor(C_BORDER)
+        cv.roundRect(bx2, by2, bw, bh, 3, fill=1, stroke=0)
 
-        # Relleno de la barra
-        fill_w = max(bar_h, bar_w * self.score / 100)  # mínimo redondeado
-        c.setFillColor(col)
-        c.roundRect(bar_x, bar_y, fill_w, bar_h, 3, fill=1, stroke=0)
+        fill_w = max(bh, bw * self.score / 100)
+        cv.setFillColor(col)
+        cv.roundRect(bx2, by2, fill_w, bh, 3, fill=1, stroke=0)
 
-        # Descripción de nivel bajo la barra
-        if self.score >= 80:
-            desc = 'El documento no presenta anomalias detectables.'
-        elif self.score >= 60:
-            desc = 'Se detectaron inconsistencias que merecen revision.'
-        else:
-            desc = 'Indicios significativos de posible manipulacion.'
-        c.setFillColor(C_MUTED)
-        c.setFont('Helvetica', 8)
-        c.drawString(bar_x, bar_y - 12, desc)
+        desc = (
+            'No se detectaron anomalias significativas.'
+            if self.score >= 75 else
+            'Se detectaron inconsistencias que requieren revision.'
+            if self.score >= 50 else
+            'Indicios de posible manipulacion o alteracion.'
+        )
+        cv.setFillColor(C_MUTED)
+        cv.setFont('Helvetica', 7.5)
+        cv.drawString(bx2, by2 - 13, desc)
 
 
-# ── Flowable: línea separadora ─────────────────────────────────────────────
+# ── Flowable: linea separadora ─────────────────────────────────────────────────
 
 class HLine(Flowable):
-    def __init__(self, color=C_BORDER, thickness=0.5, space_before=6, space_after=6):
+    def __init__(self, color=C_BORDER, thickness=0.5, vspace=8):
         super().__init__()
-        self.width         = CW
-        self.height        = thickness + space_before + space_after
-        self._color        = color
-        self._thickness    = thickness
-        self._space_before = space_before
-        self._space_after  = space_after
+        self.width  = CW
+        self.height = thickness + vspace * 2
+        self._col   = color
+        self._thick = thickness
+        self._vs    = vspace
 
     def draw(self):
-        c = self.canv
-        c.setStrokeColor(self._color)
-        c.setLineWidth(self._thickness)
-        c.line(0, self._space_after, self.width, self._space_after)
+        cv = self.canv
+        cv.setStrokeColor(self._col)
+        cv.setLineWidth(self._thick)
+        cv.line(0, self._vs, self.width, self._vs)
 
 
-# ── Helpers de tabla ───────────────────────────────────────────────────────
+# ── Constructores de tablas ────────────────────────────────────────────────────
 
-def _alert_table(items, text_color, bg_color):
-    """Una tabla por sección de alertas (críticas, advertencias, ok)."""
+def _sec_title(text: str, color=C_TEXT) -> Paragraph:
+    return Paragraph(text, _ps(
+        f'st{hash(text)&0xffff}',
+        fontName='Helvetica-Bold', fontSize=13, textColor=color,
+        leading=19, spaceBefore=18, spaceAfter=8,
+    ))
+
+
+def _empty(msg='No se detectaron hallazgos en esta seccion.') -> Paragraph:
+    return Paragraph(msg, P_MUTE)
+
+
+def _alert_table(items: list, txt_col, bg_col) -> Table:
+    """Tabla de dos columnas para alertas / advertencias / verificaciones."""
     rows = []
-    for item in items:
+    for it in items:
+        label = it.get('label', '')
+        desc  = it.get('desc', label)
         rows.append([
-            Paragraph(f'<b>{item.get("label", "")}</b>',
+            Paragraph(f'<b>{label}</b>',
                       _ps(fontName='Helvetica-Bold', fontSize=9,
-                          textColor=text_color, leading=14)),
-            Paragraph(item.get('desc', item.get('label', '')),
-                      _ps(fontSize=9, textColor=C_FG2, leading=14)),
+                          textColor=txt_col, leading=14)),
+            Paragraph(desc, _ps(fontSize=9, textColor=C_TEXT2, leading=14)),
         ])
-    tbl = Table(rows, colWidths=[CW * 0.33, CW * 0.67])
+    tbl = Table(rows, colWidths=[CW * 0.34, CW * 0.66])
     tbl.setStyle(TableStyle([
-        ('BACKGROUND',    (0, 0), (-1, -1), bg_color),
+        ('BACKGROUND',    (0, 0), (-1, -1), bg_col),
         ('LEFTPADDING',   (0, 0), (-1, -1), 10),
         ('RIGHTPADDING',  (0, 0), (-1, -1), 10),
         ('TOPPADDING',    (0, 0), (-1, -1), 7),
@@ -194,304 +202,440 @@ def _alert_table(items, text_color, bg_color):
         ('VALIGN',        (0, 0), (-1, -1), 'TOP'),
         ('LINEBELOW',     (0, 0), (-1, -2), 0.4, C_BORDER),
         ('LINEAFTER',     (0, 0), (0, -1),  0.4, C_BORDER),
+        ('BOX',           (0, 0), (-1, -1), 0.5, C_BORDER),
     ]))
     return tbl
 
 
-def _meta_table(meta_list):
+def _kv_table(pairs: list[tuple[str, str]]) -> Table:
+    """Tabla clave-valor con filas alternadas."""
     rows = []
-    for m in meta_list:
+    for i, (k, v) in enumerate(pairs):
+        bg = C_SURFACE if i % 2 == 0 else C_WHITE
         rows.append([
-            Paragraph(str(m.get('k', '')),
-                      _ps(fontName='Helvetica-Bold', fontSize=9,
-                          textColor=C_FG2, leading=14)),
-            Paragraph(str(m.get('v', '')),
-                      _ps(fontSize=9, textColor=C_FG, leading=14)),
+            Paragraph(str(k), _ps(
+                fontName='Helvetica-Bold', fontSize=9,
+                textColor=C_TEXT2, leading=14)),
+            Paragraph(str(v), _ps(fontSize=9, textColor=C_TEXT, leading=14)),
         ])
     tbl = Table(rows, colWidths=[CW * 0.38, CW * 0.62])
-    tbl.setStyle(TableStyle([
-        ('BACKGROUND',    (0, 0), (-1, -1), C_SURFACE),
-        ('BACKGROUND',    (0, 0), (0, -1),  C_SURFACE2),
+    style = [
         ('LEFTPADDING',   (0, 0), (-1, -1), 10),
         ('RIGHTPADDING',  (0, 0), (-1, -1), 10),
+        ('TOPPADDING',    (0, 0), (-1, -1), 7),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ('VALIGN',        (0, 0), (-1, -1), 'TOP'),
+        ('LINEBELOW',     (0, 0), (-1, -2), 0.4, C_BORDER),
+        ('BOX',           (0, 0), (-1, -1), 0.5, C_BORDER),
+    ]
+    for i in range(len(rows)):
+        style.append(('BACKGROUND', (0, i), (-1, i),
+                       C_SURFACE if i % 2 == 0 else C_WHITE))
+    tbl.setStyle(TableStyle(style))
+    return tbl
+
+
+def _summary_box(text: str) -> Table:
+    """Caja de resumen con borde azul."""
+    tbl = Table(
+        [[Paragraph(text, _ps(fontSize=10, textColor=C_TEXT2, leading=17))]],
+        colWidths=[CW],
+    )
+    tbl.setStyle(TableStyle([
+        ('BACKGROUND',    (0, 0), (-1, -1), C_ACCENT_L),
+        ('LEFTPADDING',   (0, 0), (-1, -1), 14),
+        ('RIGHTPADDING',  (0, 0), (-1, -1), 14),
+        ('TOPPADDING',    (0, 0), (-1, -1), 12),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
+        ('BOX',           (0, 0), (-1, -1), 1.0, C_ACCENT),
+    ]))
+    return tbl
+
+
+def _findings_table(findings: list) -> Table:
+    """Tabla de hallazgos forenses con indicador de nivel."""
+    rows = []
+    for f in findings:
+        level = f.get('level', 'ok')
+        col   = C_DANGER if level == 'critical' else C_WARNING if level == 'warning' else C_SUCCESS
+        rows.append([
+            Paragraph(
+                '<b>!!</b>' if level == 'critical' else '<b>!</b>' if level == 'warning' else '<b>OK</b>',
+                _ps(fontName='Helvetica-Bold', fontSize=8, textColor=col, leading=13),
+            ),
+            Paragraph(
+                f.get('human', f.get('label', '')),
+                _ps(fontSize=9, textColor=C_TEXT2, leading=14),
+            ),
+        ])
+    tbl = Table(rows, colWidths=[CW * 0.07, CW * 0.93])
+    tbl.setStyle(TableStyle([
+        ('BACKGROUND',    (0, 0), (-1, -1), C_BG),
+        ('LEFTPADDING',   (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING',  (0, 0), (-1, -1), 8),
         ('TOPPADDING',    (0, 0), (-1, -1), 6),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
         ('VALIGN',        (0, 0), (-1, -1), 'TOP'),
-        ('LINEBELOW',     (0, 0), (-1, -2), 0.4, C_BORDER),
+        ('LINEBELOW',     (0, 0), (-1, -2), 0.3, C_BORDER),
+        ('BOX',           (0, 0), (-1, -1), 0.5, C_BORDER),
     ]))
     return tbl
 
 
-def _box_paragraph(text: str, p_style) -> Table:
-    """Envuelve un Paragraph en una Table de una celda para darle fondo."""
-    tbl = Table([[Paragraph(text, p_style)]], colWidths=[CW])
-    tbl.setStyle(TableStyle([
-        ('BACKGROUND',    (0, 0), (-1, -1), C_SURFACE2),
-        ('LEFTPADDING',   (0, 0), (-1, -1), 14),
-        ('RIGHTPADDING',  (0, 0), (-1, -1), 14),
-        ('TOPPADDING',    (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
-    ]))
-    return tbl
-
-
-# ── Header / Footer en cada página ─────────────────────────────────────────
+# ── Header y footer en cada pagina ─────────────────────────────────────────────
 
 def _make_page_fn(result: dict):
-    fname   = result.get('filename', 'Documento')
-    scanned = result.get('scanned', '')
-    if len(fname) > 55:
-        fname = fname[:52] + '...'
+    raw_fname = result.get('filename', 'Documento')
+    fname     = raw_fname if len(raw_fname) <= 55 else raw_fname[:52] + '...'
+    scanned   = result.get('scanned', '')
 
     def on_page(canvas, doc):
         canvas.saveState()
 
-        # Fondo negro completo
-        canvas.setFillColor(C_BG)
+        # Fondo blanco de pagina
+        canvas.setFillColor(C_WHITE)
         canvas.rect(0, 0, PW, PH, fill=1, stroke=0)
 
-        # ── Header ──
-        canvas.setFillColor(C_SURFACE)
-        canvas.rect(0, PH - HEADER_H, PW, HEADER_H, fill=1, stroke=0)
+        # Header oscuro
+        canvas.setFillColor(C_DARK)
+        canvas.rect(0, PH - HDR_H, PW, HDR_H, fill=1, stroke=0)
 
-        # Línea de acento azul en la parte superior
+        # Linea de acento azul al tope
         canvas.setFillColor(C_ACCENT)
-        canvas.rect(0, PH - 2, PW, 2, fill=1, stroke=0)
+        canvas.rect(0, PH - 2.5, PW, 2.5, fill=1, stroke=0)
 
-        # Logo "DocVerify" (Doc en azul, Verify en blanco)
-        logo_y = PH - HEADER_H + 0.42 * cm
+        logo_y = PH - HDR_H + 0.38*cm
         canvas.setFillColor(C_ACCENT)
-        canvas.setFont('Helvetica-Bold', 13)
+        canvas.setFont('Helvetica-Bold', 12)
         canvas.drawString(MARGIN, logo_y, 'Doc')
-        canvas.setFillColor(C_FG)
-        canvas.drawString(MARGIN + 0.71 * cm, logo_y, 'Verify')
+        canvas.setFillColor(white)
+        canvas.drawString(MARGIN + 0.68*cm, logo_y, 'Verify')
 
-        # Nombre del archivo (centrado)
-        canvas.setFillColor(C_FG2)
-        canvas.setFont('Helvetica', 8.5)
+        # Nombre de archivo (centro header)
+        canvas.setFillColor(HexColor('#94a3b8'))
+        canvas.setFont('Helvetica', 8)
         canvas.drawCentredString(PW / 2, logo_y + 1, fname)
 
-        # Fecha (derecha)
-        canvas.setFillColor(C_MUTED)
-        canvas.setFont('Helvetica', 8)
+        # Fecha (derecha header)
+        canvas.setFillColor(HexColor('#64748b'))
+        canvas.setFont('Helvetica', 7.5)
         canvas.drawRightString(PW - MARGIN, logo_y + 1, scanned)
 
-        # ── Footer ──
-        canvas.setFillColor(C_SURFACE)
-        canvas.rect(0, 0, PW, FOOTER_H, fill=1, stroke=0)
-
-        # Línea separadora del footer
+        # Footer claro
+        canvas.setFillColor(C_BG)
+        canvas.rect(0, 0, PW, FTR_H, fill=1, stroke=0)
         canvas.setStrokeColor(C_BORDER)
-        canvas.setLineWidth(0.4)
-        canvas.line(0, FOOTER_H, PW, FOOTER_H)
+        canvas.setLineWidth(0.5)
+        canvas.line(0, FTR_H, PW, FTR_H)
 
-        # Aviso legal (izquierda)
+        # Texto legal (izquierda footer)
         canvas.setFillColor(C_MUTED)
         canvas.setFont('Helvetica', 6.5)
         canvas.drawString(
-            MARGIN, FOOTER_H - 0.35 * cm,
+            MARGIN, FTR_H - 0.33*cm,
             'Este analisis es orientativo y no tiene valor legal certificado. '
             'Para efectos legales recurra a un perito forense certificado.',
         )
 
-        # Branding (centro)
-        canvas.setFillColor(C_FG2)
+        # Branding (centro footer)
+        canvas.setFillColor(C_TEXT2)
         canvas.setFont('Helvetica', 7)
         canvas.drawCentredString(
-            PW / 2, 0.22 * cm,
-            'Generado por DocVerify  ·  docverify.cl  ·  Desarrollado por CristianDev',
+            PW / 2, 0.2*cm,
+            'Generado por DocVerify  \xb7  docverify.cl  \xb7  Desarrollado por CristianDev',
         )
 
-        # Número de página (derecha)
-        canvas.setFillColor(C_FG2)
-        canvas.setFont('Helvetica', 7.5)
-        canvas.drawRightString(PW - MARGIN, FOOTER_H - 0.35 * cm, f'Pagina {doc.page}')
+        # Numero de pagina (derecha footer)
+        canvas.setFillColor(C_TEXT)
+        canvas.setFont('Helvetica-Bold', 7.5)
+        canvas.drawRightString(PW - MARGIN, FTR_H - 0.33*cm, f'Pagina {doc.page}')
 
         canvas.restoreState()
 
     return on_page
 
 
-# ── Resumen ejecutivo ──────────────────────────────────────────────────────
+# ── Texto del resumen ejecutivo ────────────────────────────────────────────────
 
-def _executive_summary(score: int, n_crit: int, n_warn: int, n_ok: int) -> str:
-    if score >= 80:
+def _exec_summary(score: int, n_crit: int, n_warn: int, n_ok: int) -> str:
+    if score >= 75:
         return (
-            f'El documento <b>no presenta anomalias detectables</b> en sus metadatos. '
-            f'Obtuvo un score de <b>{score}/100</b>, indicando alta probabilidad de autenticidad. '
-            f'Se verificaron correctamente {n_ok} indicadores forenses.'
+            f'El documento <b>no presenta anomalias detectables</b> en los indicadores '
+            f'forenses analizados. Score: <b>{score}/100</b>. '
+            f'Se verificaron correctamente {n_ok} indicador{"es" if n_ok != 1 else ""}. '
+            'Puede usarse con confianza razonable para tramites y validaciones.'
         )
-    if score >= 60:
+    if score >= 50:
         total = n_crit + n_warn
         return (
             f'El documento presenta <b>{total} inconsistencia{"s" if total != 1 else ""}</b> '
-            f'en sus metadatos que merecen atencion. Score: <b>{score}/100</b>. '
-            f'Se recomienda revisar las alertas detalladas antes de usar el documento como prueba.'
+            f'en sus metadatos o estructura. Score: <b>{score}/100</b>. '
+            'Se recomienda revisar las alertas detalladas antes de usar el documento '
+            'en tramites oficiales o como respaldo contractual.'
         )
     return (
-        f'El documento <b>presenta indicios significativos de posible manipulacion</b>. '
+        f'El documento <b>presenta indicios de posible manipulacion o alteracion</b>. '
         f'Se detectaron <b>{n_crit} alerta{"s" if n_crit != 1 else ""} critica{"s" if n_crit != 1 else ""}</b> '
         f'y <b>{n_warn} advertencia{"s" if n_warn != 1 else ""}</b>. Score: <b>{score}/100</b>. '
-        f'No se recomienda usar este documento sin una verificacion pericial adicional.'
+        'No se recomienda usar este documento sin una verificacion pericial adicional.'
     )
 
 
-# ── Función pública ────────────────────────────────────────────────────────
+# ── Secciones individuales ─────────────────────────────────────────────────────
+
+def _build_deep(deep: dict) -> list:
+    story = []
+    story.append(HLine())
+    story.append(_sec_title('Analisis Estructural Profundo', C_ACCENT))
+
+    doc_type  = deep.get('doc_type_label') or deep.get('doc_type', 'No detectado')
+    software  = ', '.join(deep.get('detected_software') or []) or 'No identificado'
+    entropy   = deep.get('overall_entropy') or 0.0
+    eof_cnt   = int(deep.get('eof_count') or 1)
+    deduction = int(deep.get('score_deduction') or 0)
+    verd_lbl  = deep.get('verdict_label', 'Sin datos')
+    complexity = 'Alta' if entropy > 7.2 else 'Normal' if entropy > 5.5 else 'Baja'
+    prev_ver   = max(0, eof_cnt - 1)
+    prev_str   = (f'{prev_ver} version{"es" if prev_ver != 1 else ""} previa{"s" if prev_ver != 1 else ""}'
+                  if prev_ver else 'Ninguna')
+    ded_str    = f'Reduce {deduction} puntos' if deduction else 'Sin deduccion'
+
+    story.append(_kv_table([
+        ('Tipo de documento',       doc_type),
+        ('Veredicto forense',        verd_lbl),
+        ('Software identificado',    software),
+        ('Complejidad del archivo',  complexity),
+        ('Versiones anteriores',     prev_str),
+        ('Efecto en el score',       ded_str),
+    ]))
+
+    findings = deep.get('findings') or []
+    if findings:
+        story.append(Spacer(1, 0.25*cm))
+        story.append(Paragraph(
+            'Hallazgos del analisis estructural:',
+            _ps(fontName='Helvetica-Bold', fontSize=10, textColor=C_TEXT,
+                leading=15, spaceAfter=6),
+        ))
+        story.append(_findings_table(findings))
+    else:
+        story.append(Spacer(1, 0.1*cm))
+        story.append(_empty('No se detectaron hallazgos en el analisis estructural.'))
+
+    return story
+
+
+def _build_content(content: dict) -> list:
+    story = []
+    story.append(HLine())
+    story.append(_sec_title('Deteccion de Manipulacion de Contenido', C_ACCENT))
+
+    verdict   = content.get('verdict', 'clean')
+    verd_lbl  = content.get('verdict_label', 'Sin datos')
+    deduction = int(content.get('score_deduction') or 0)
+    ded_str   = f'Reduce {deduction} puntos' if deduction else 'Sin deduccion'
+
+    story.append(_kv_table([
+        ('Veredicto',          verd_lbl),
+        ('Efecto en el score', ded_str),
+    ]))
+    story.append(Spacer(1, 0.2*cm))
+
+    all_findings = (
+        list((content.get('font_mixing')    or {}).get('findings', []))
+        + list((content.get('invisible_text') or {}).get('findings', []))
+        + list((content.get('ocr_layer')     or {}).get('findings', []))
+    )
+
+    if all_findings:
+        rows = []
+        for f in all_findings:
+            level = f.get('level', 'warning')
+            col   = C_DANGER if level == 'critical' else C_WARNING
+            rows.append([
+                Paragraph(
+                    f'<b>Pag. {f.get("page", "?")}</b>',
+                    _ps(fontName='Helvetica-Bold', fontSize=8, textColor=col, leading=13),
+                ),
+                Paragraph(
+                    f.get('human', ''),
+                    _ps(fontSize=9, textColor=C_TEXT2, leading=14),
+                ),
+            ])
+        tbl = Table(rows, colWidths=[CW * 0.1, CW * 0.9])
+        tbl.setStyle(TableStyle([
+            ('BACKGROUND',    (0, 0), (-1, -1), C_BG),
+            ('LEFTPADDING',   (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING',  (0, 0), (-1, -1), 8),
+            ('TOPPADDING',    (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+            ('VALIGN',        (0, 0), (-1, -1), 'TOP'),
+            ('LINEBELOW',     (0, 0), (-1, -2), 0.3, C_BORDER),
+            ('BOX',           (0, 0), (-1, -1), 0.5, C_BORDER),
+        ]))
+        story.append(tbl)
+    else:
+        story.append(_empty('No se detectaron indicios de manipulacion de contenido.'))
+
+    return story
+
+
+def _build_ai(ai: dict) -> list:
+    story = []
+    story.append(HLine())
+    story.append(_sec_title('Analisis de Inteligencia Artificial (IA)', C_ACCENT))
+
+    fraud_color = ai.get('fraud_color', 'green')
+    ai_col = C_SUCCESS if fraud_color == 'green' else (
+        C_WARNING if fraud_color == 'yellow' else C_DANGER)
+    ai_label = (
+        'Sin indicios de fraude detectados'      if fraud_color == 'green'  else
+        'Posibles indicios de fraude (moderado)' if fraud_color == 'yellow' else
+        'Indicios significativos de fraude'
+    )
+    labels = ai.get('detected_labels') or []
+    pairs  = [
+        ('Resultado del analisis', ai_label),
+        ('Score IA',               str(ai.get('fraud_score', 'No disponible'))),
+    ]
+    if labels:
+        pairs.append(('Indicadores detectados', ', '.join(labels)))
+
+    story.append(_kv_table(pairs))
+    return story
+
+
+# ── Funcion publica ────────────────────────────────────────────────────────────
 
 def generate_pdf(result: dict) -> bytes:
-    """
-    Genera el informe PDF de DocVerify y retorna los bytes del PDF.
-    """
+    """Genera el informe PDF de DocVerify y retorna los bytes."""
     buffer = BytesIO()
 
-    # Frame de contenido
     frame = Frame(
         MARGIN,
-        FOOTER_H + 0.4 * cm,
+        FTR_H + 0.25*cm,
         CW,
-        PH - HEADER_H - FOOTER_H - 0.8 * cm,
+        PH - HDR_H - FTR_H - 0.55*cm,
         leftPadding=0, rightPadding=0,
-        topPadding=0.4 * cm, bottomPadding=0,
+        topPadding=0.3*cm, bottomPadding=0,
     )
-
     doc = BaseDocTemplate(
-        buffer,
-        pagesize=A4,
+        buffer, pagesize=A4,
         leftMargin=MARGIN, rightMargin=MARGIN,
-        topMargin=HEADER_H + 0.5 * cm,
-        bottomMargin=FOOTER_H + 0.4 * cm,
+        topMargin=HDR_H + 0.4*cm,
+        bottomMargin=FTR_H + 0.25*cm,
     )
-    template = PageTemplate(
-        id='main',
-        frames=[frame],
-        onPage=_make_page_fn(result),
-    )
-    doc.addPageTemplates([template])
+    doc.addPageTemplates([PageTemplate(
+        id='main', frames=[frame], onPage=_make_page_fn(result),
+    )])
 
-    score    = result.get('score', 0)
+    score    = int(result.get('score') or 0)
     critical = result.get('critical') or []
     warnings = result.get('warnings') or []
-    ok       = result.get('ok') or []
+    ok_items = result.get('ok') or []
     meta     = result.get('meta') or []
     ai       = result.get('ai_analysis')
+    deep     = result.get('deep_analysis')
+    content  = result.get('content_analysis')
 
     story = []
 
-    # ── Nombre del documento ──
-    story.append(Spacer(1, 0.1 * cm))
-    story.append(Paragraph('Informe de verificacion forense', P_H1))
+    # ────────────────────────────────────────────────────────────────────────────
+    # PAGINA 1: Resumen ejecutivo
+    # ────────────────────────────────────────────────────────────────────────────
+
+    story.append(Spacer(1, 0.1*cm))
+    story.append(Paragraph('Informe de Verificacion Forense', P_H1))
     story.append(Paragraph(
-        f'{result.get("filename", "")}  &nbsp; '
-        f'<font color="#{C_MUTED.hexval()}">'
+        f'<font color="#334155"><b>{result.get("filename", "")}</b></font>'
+        f'&nbsp;&nbsp;<font color="#94a3b8">'
         f'{result.get("filetype", "")}  &nbsp;  {result.get("filesize", "")}'
         f'</font>',
-        _ps(fontSize=9, textColor=C_MUTED, leading=14, spaceAfter=8),
+        _ps(fontSize=9, textColor=C_MUTED, leading=14, spaceAfter=6),
     ))
     story.append(HLine())
-    story.append(Spacer(1, 0.3 * cm))
+    story.append(Spacer(1, 0.2*cm))
 
-    # ── Score card ──
-    story.append(ScoreCard(score))
-    story.append(Spacer(1, 0.5 * cm))
+    # Score card
+    story.append(KeepTogether([ScoreCard(score), Spacer(1, 0.4*cm)]))
 
-    # ── Resumen ejecutivo ──
-    story.append(Paragraph('Resumen ejecutivo', P_H2))
-    story.append(_box_paragraph(
-        _executive_summary(score, len(critical), len(warnings), len(ok)),
-        _ps(fontSize=10, textColor=C_FG2, leading=17),
-    ))
-    story.append(Spacer(1, 0.3 * cm))
+    # Resumen en lenguaje simple
+    story.append(KeepTogether([
+        _sec_title('Resumen Ejecutivo'),
+        _summary_box(_exec_summary(score, len(critical), len(warnings), len(ok_items))),
+    ]))
 
-    # ── Alertas críticas ──
+    # ────────────────────────────────────────────────────────────────────────────
+    # SECCION: Alertas
+    # ────────────────────────────────────────────────────────────────────────────
+
+    story.append(HLine())
+    story.append(_sec_title('Alertas Criticas', C_DANGER))
     if critical:
-        story.append(HLine(C_DANGER, 1))
-        story.append(Paragraph('Alertas criticas', _ps(
-            fontName='Helvetica-Bold', fontSize=12,
-            textColor=C_DANGER, leading=18, spaceBefore=4, spaceAfter=6,
-        )))
-        story.append(KeepTogether([
-            _alert_table(critical, C_DANGER, C_DANGER_BG),
-        ]))
-        story.append(Spacer(1, 0.35 * cm))
+        story.append(_alert_table(critical, C_DANGER, C_DANGER_L))
+    else:
+        story.append(_empty('No se detectaron alertas criticas en este documento.'))
 
-    # ── Advertencias ──
+    story.append(Spacer(1, 0.15*cm))
+    story.append(_sec_title('Advertencias', C_WARNING))
     if warnings:
-        story.append(HLine(C_WARNING, 1))
-        story.append(Paragraph('Advertencias', _ps(
-            fontName='Helvetica-Bold', fontSize=12,
-            textColor=C_WARNING, leading=18, spaceBefore=4, spaceAfter=6,
-        )))
-        story.append(KeepTogether([
-            _alert_table(warnings, C_WARNING, C_WARNING_BG),
-        ]))
-        story.append(Spacer(1, 0.35 * cm))
+        story.append(_alert_table(warnings, C_WARNING, C_WARNING_L))
+    else:
+        story.append(_empty('No se detectaron advertencias en este documento.'))
 
-    # ── Verificaciones correctas ──
-    if ok:
-        story.append(HLine(C_SUCCESS, 1))
-        story.append(Paragraph('Verificaciones correctas', _ps(
-            fontName='Helvetica-Bold', fontSize=12,
-            textColor=C_SUCCESS, leading=18, spaceBefore=4, spaceAfter=6,
-        )))
-        story.append(KeepTogether([
-            _alert_table(ok, C_SUCCESS, C_SUCCESS_BG),
-        ]))
-        story.append(Spacer(1, 0.35 * cm))
+    story.append(Spacer(1, 0.15*cm))
+    story.append(_sec_title('Verificaciones Correctas', C_SUCCESS))
+    if ok_items:
+        story.append(_alert_table(ok_items, C_SUCCESS, C_SUCCESS_L))
+    else:
+        story.append(_empty('No se registraron verificaciones correctas.'))
 
-    # ── Propiedades del documento ──
-    if meta:
+    # ────────────────────────────────────────────────────────────────────────────
+    # SECCION: Analisis estructural profundo
+    # ────────────────────────────────────────────────────────────────────────────
+
+    if deep:
+        story.extend(_build_deep(deep))
+    else:
         story.append(HLine())
-        story.append(Paragraph('Propiedades del documento', P_H2))
-        story.append(_meta_table(meta))
-        story.append(Spacer(1, 0.35 * cm))
+        story.append(_sec_title('Analisis Estructural Profundo', C_ACCENT))
+        story.append(_empty('Analisis estructural no disponible para este tipo de archivo.'))
 
-    # ── Análisis de IA ──
+    # ────────────────────────────────────────────────────────────────────────────
+    # SECCION: Deteccion de manipulacion de contenido
+    # ────────────────────────────────────────────────────────────────────────────
+
+    if content:
+        story.extend(_build_content(content))
+    else:
+        story.append(HLine())
+        story.append(_sec_title('Deteccion de Manipulacion de Contenido', C_ACCENT))
+        story.append(_empty('Analisis de contenido no disponible para este tipo de archivo.'))
+
+    # ────────────────────────────────────────────────────────────────────────────
+    # SECCION: Analisis de IA
+    # ────────────────────────────────────────────────────────────────────────────
+
     if ai:
-        story.append(HLine(C_ACCENT, 1))
-        story.append(Paragraph('Analisis de inteligencia artificial', _ps(
-            fontName='Helvetica-Bold', fontSize=12,
-            textColor=C_ACCENT, leading=18, spaceBefore=4, spaceAfter=6,
-        )))
+        story.extend(_build_ai(ai))
+    else:
+        story.append(HLine())
+        story.append(_sec_title('Analisis de Inteligencia Artificial (IA)', C_ACCENT))
+        story.append(_empty('Analisis de IA no disponible para este documento.'))
 
-        fraud_color = ai.get('fraud_color', 'green')
-        ai_col = C_SUCCESS if fraud_color == 'green' else (
-            C_WARNING if fraud_color == 'yellow' else C_DANGER
-        )
-        ai_label = (
-            'Sin indicios de fraude'      if fraud_color == 'green'  else
-            'Indicios moderados de fraude' if fraud_color == 'yellow' else
-            'Indicios significativos de fraude'
-        )
-        labels = ai.get('detected_labels') or []
+    # ────────────────────────────────────────────────────────────────────────────
+    # SECCION: Propiedades tecnicas (metadata)
+    # ────────────────────────────────────────────────────────────────────────────
 
-        ai_rows: list[list] = [
-            [
-                Paragraph('Resultado', _ps(fontName='Helvetica-Bold', fontSize=9, textColor=C_FG2)),
-                Paragraph(f'<b>{ai_label}</b>', _ps(fontName='Helvetica-Bold', fontSize=10, textColor=ai_col)),
-            ],
-            [
-                Paragraph('Score IA', _ps(fontName='Helvetica-Bold', fontSize=9, textColor=C_FG2)),
-                Paragraph(str(ai.get('fraud_score', '—')), _ps(fontSize=10, textColor=C_FG)),
-            ],
-        ]
-        if labels:
-            ai_rows.append([
-                Paragraph('Indicadores detectados', _ps(fontName='Helvetica-Bold', fontSize=9, textColor=C_FG2)),
-                Paragraph(', '.join(labels), _ps(fontSize=9, textColor=C_FG2, leading=14)),
-            ])
+    story.append(HLine())
+    story.append(_sec_title('Propiedades Tecnicas del Documento'))
 
-        ai_tbl = Table(ai_rows, colWidths=[CW * 0.35, CW * 0.65])
-        ai_tbl.setStyle(TableStyle([
-            ('BACKGROUND',    (0, 0), (-1, -1), C_SURFACE),
-            ('BACKGROUND',    (0, 0), (0, -1),  C_SURFACE2),
-            ('LEFTPADDING',   (0, 0), (-1, -1), 12),
-            ('RIGHTPADDING',  (0, 0), (-1, -1), 12),
-            ('TOPPADDING',    (0, 0), (-1, -1), 8),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-            ('VALIGN',        (0, 0), (-1, -1), 'MIDDLE'),
-            ('LINEBELOW',     (0, 0), (-1, -2), 0.4, C_BORDER),
-        ]))
-        story.append(ai_tbl)
+    if meta:
+        story.append(_kv_table([(m.get('k', ''), m.get('v', '')) for m in meta]))
+    else:
+        story.append(_empty('No se encontraron propiedades de metadatos en este archivo.'))
+
+    story.append(Spacer(1, 0.5*cm))
 
     doc.build(story)
     return buffer.getvalue()
