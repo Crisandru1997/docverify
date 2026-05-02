@@ -140,7 +140,7 @@ function AppShell() {
         )}
       </main>
       <footer className="footer">
-        <span>© 2025 DocVerify — Verificación forense de documentos</span>
+        <span>© 2025 CristianDev · DocVerify</span>
         <span>
           <a href="/privacidad" onClick={e => { e.preventDefault(); navigate('/privacidad'); }}>Privacidad</a>
           <span className="fsep">·</span>

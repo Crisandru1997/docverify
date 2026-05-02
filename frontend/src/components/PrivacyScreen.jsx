@@ -19,7 +19,7 @@ export default function PrivacyScreen() {
 
         <section className="legal-section">
           <h2>1. Responsable del tratamiento</h2>
-          <p>DocVerify es un servicio desarrollado y operado por Cristian Andrés (en adelante, "nosotros" o "DocVerify"), contacto: <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>.</p>
+          <p>DocVerify es un servicio desarrollado y operado por <strong>CristianDev</strong> (en adelante, "nosotros" o "DocVerify"), contacto: <a href="mailto:crisandru2025@gmail.com">crisandru2025@gmail.com</a>.</p>
           <p>Al usar DocVerify aceptas el tratamiento de tus datos personales conforme a esta Política de Privacidad y a la legislación chilena vigente, en particular la Ley N° 19.628 sobre Protección de la Vida Privada.</p>
         </section>
 

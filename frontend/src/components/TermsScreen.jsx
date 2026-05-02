@@ -24,7 +24,7 @@ export default function TermsScreen() {
 
         <section className="legal-section">
           <h2>2. Descripción del servicio</h2>
-          <p>DocVerify es una plataforma de análisis forense de documentos digitales que permite a los usuarios verificar la autenticidad de archivos (PDF, DOCX, imágenes) mediante la extracción y análisis de metadatos, detección de inconsistencias y generación de un score de autenticidad orientativo.</p>
+          <p>DocVerify es un servicio desarrollado y operado por <strong>CristianDev</strong>. Es una plataforma de análisis forense de documentos digitales que permite a los usuarios verificar la autenticidad de archivos (PDF, DOCX, imágenes) mediante la extracción y análisis de metadatos, detección de inconsistencias y generación de un score de autenticidad orientativo.</p>
           <p>DocVerify no es un laboratorio forense certificado ni un organismo de acreditación legal. El análisis proporcionado es de carácter técnico e informativo.</p>
         </section>
 
@@ -68,14 +68,14 @@ export default function TermsScreen() {
 
         <section className="legal-section">
           <h2>8. Propiedad intelectual</h2>
-          <p>DocVerify y todos sus componentes (código, diseño, marca, logotipos, textos) son propiedad de sus desarrolladores y están protegidos por las leyes de propiedad intelectual aplicables. Queda prohibida su reproducción total o parcial sin autorización expresa por escrito.</p>
+          <p>DocVerify y todos sus componentes (código, diseño, marca, logotipos, textos) son propiedad de <strong>CristianDev</strong> y están protegidos por las leyes de propiedad intelectual aplicables. Queda prohibida su reproducción total o parcial sin autorización expresa por escrito.</p>
           <p>Los documentos que subes a DocVerify son de tu exclusiva propiedad. DocVerify no reclama ningún derecho sobre ellos.</p>
         </section>
 
         <section className="legal-section">
           <h2>9. Limitación de responsabilidad</h2>
           <p>DocVerify se proporciona "tal como está" y "según disponibilidad". En la máxima medida permitida por la ley, no garantizamos disponibilidad ininterrumpida, ni la exactitud absoluta de los resultados de análisis.</p>
-          <p>En ningún caso DocVerify o sus desarrolladores serán responsables por daños indirectos, incidentales, especiales o consecuentes derivados del uso o la imposibilidad de uso del servicio, incluidos, entre otros, pérdidas de datos, pérdidas económicas o daños reputacionales.</p>
+          <p>En ningún caso CristianDev, DocVerify ni sus colaboradores serán responsables por daños indirectos, incidentales, especiales o consecuentes derivados del uso o la imposibilidad de uso del servicio, incluidos, entre otros, pérdidas de datos, pérdidas económicas o daños reputacionales.</p>
           <p>La responsabilidad total de DocVerify hacia un usuario no excederá el monto pagado por dicho usuario en los 30 días previos al evento que originó el reclamo.</p>
         </section>
 
