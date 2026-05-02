@@ -6,6 +6,8 @@ import Nav from './components/Nav';
 import UploadScreen from './components/UploadScreen';
 import AnalyzingScreen from './components/AnalyzingScreen';
 import ResultsScreen from './components/ResultsScreen';
+import CompareUploadScreen from './components/CompareUploadScreen';
+import CompareResultsScreen from './components/CompareResultsScreen';
 import ProfileScreen from './components/ProfileScreen';
 import PlansScreen from './components/PlansScreen';
 import AnonLimitScreen from './components/AnonLimitScreen';
@@ -17,17 +19,47 @@ import LandingPage from './components/LandingPage';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 
+/* ── Mode tab switcher ─────────────────────────────── */
+function ModeTabs({ mode, onChange }) {
+  return (
+    <div className="mode-tabs">
+      <button
+        className={`mode-tab${mode === 'analyze' ? ' mode-tab--active' : ''}`}
+        onClick={() => onChange('analyze')}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        Analizar documento
+      </button>
+      <button
+        className={`mode-tab${mode === 'compare' ? ' mode-tab--active' : ''}`}
+        onClick={() => onChange('compare')}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/>
+          <line x1="12" y1="3" x2="12" y2="21"/>
+        </svg>
+        Comparar versiones
+        <span className="mode-tab-badge">Pro</span>
+      </button>
+    </div>
+  );
+}
+
+/* ── Home route — maneja modo analizar + comparar ── */
 function HomeRoute() {
   const location  = useLocation();
   const navigate  = useNavigate();
   const initState = location.state;
 
-  const [screen, setScreen] = useState(initState?.screen || 'upload');
-  const [file,   setFile]   = useState(initState?.file   || null);
-  const [result, setResult] = useState(initState?.result || null);
-  const [error,  setError]  = useState(null);
+  const [mode,       setMode]       = useState('analyze');
+  const [screen,     setScreen]     = useState(initState?.screen || 'upload');
+  const [file,       setFile]       = useState(initState?.file   || null);
+  const [result,     setResult]     = useState(initState?.result || null);
+  const [error,      setError]      = useState(null);
+  const [comparison, setComparison] = useState(null);
 
-  // Clear router state so a refresh doesn't re-apply it
   useEffect(() => {
     if (initState) navigate('/', { replace: true, state: null });
   }, []); // eslint-disable-line
@@ -49,11 +81,26 @@ function HomeRoute() {
   }, []);
 
   const handleReset = useCallback(() => {
-    setFile(null); setResult(null); setError(null); setScreen('upload');
+    setFile(null); setResult(null); setError(null);
+    setComparison(null); setScreen('upload');
   }, []);
+
+  const handleCompare = useCallback((data) => {
+    setComparison(data); setScreen('compare_results');
+  }, []);
+
+  const handleModeChange = (m) => {
+    setMode(m);
+    setFile(null); setResult(null); setComparison(null); setError(null);
+    setScreen(m === 'compare' ? 'compare_upload' : 'upload');
+  };
+
+  const showTabs = screen === 'upload' || screen === 'compare_upload';
 
   return (
     <>
+      {showTabs && <ModeTabs mode={mode} onChange={handleModeChange} />}
+
       {screen === 'upload' && (
         <UploadScreen onStart={handleStart} onAnonLimit={() => setScreen('anon_limit')} />
       )}
@@ -62,6 +109,12 @@ function HomeRoute() {
       )}
       {screen === 'results' && (
         <ResultsScreen file={file} result={result} onReset={handleReset} />
+      )}
+      {screen === 'compare_upload' && (
+        <CompareUploadScreen onCompare={handleCompare} />
+      )}
+      {screen === 'compare_results' && comparison && (
+        <CompareResultsScreen comparison={comparison} onReset={handleReset} />
       )}
       {screen === 'anon_limit' && (
         <AnonLimitScreen onBack={handleReset} />
@@ -77,12 +130,12 @@ function HomeRoute() {
   );
 }
 
+/* ── AppShell ── */
 function AppShell() {
   const { user, session } = useAuth();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
 
-  // Detect return from Flow payment — runs once on mount
   useEffect(() => {
     const params  = new URLSearchParams(window.location.search);
     const flowTok = params.get('token');
@@ -107,7 +160,6 @@ function AppShell() {
     });
   }, []); // eslint-disable-line
 
-  // Spinner during auth hydration
   if (session === undefined) {
     return (
       <div className="shell">

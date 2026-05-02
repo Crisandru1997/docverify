@@ -3,7 +3,7 @@ import {
   IcoShield, IcoStar,
   IcoMockCheck, IcoMockWarn, IcoMockCrit,
   IcoCalendar, IcoSettings, IcoPenTool,
-  IcoLayers, IcoClock, IcoCpu, IcoImage, IcoLock,
+  IcoLayers, IcoClock, IcoCpu, IcoImage, IcoLock, IcoDiff,
 } from './Icons';
 
 /* ── Hero mockup ── */
@@ -118,6 +118,7 @@ const DETECTS = [
   { Icon: IcoCpu,      label: 'Detección con IA',        desc: 'Análisis avanzado con inteligencia artificial para detectar fraude.' },
   { Icon: IcoImage,    label: 'Metadatos EXIF',          desc: 'Cámara, ubicación GPS y fecha real de captura en imágenes.' },
   { Icon: IcoLock,     label: 'Cifrado y permisos',      desc: 'Verifica protecciones, restricciones de edición y estado de cifrado.' },
+  { Icon: IcoDiff,     label: 'Comparación de versiones', desc: 'Detecta cambios entre dos versiones del mismo documento: metadata, texto, estructura y hash.' },
 ];
 
 const FREE_FEATURES = [
@@ -130,10 +131,10 @@ const FREE_FEATURES = [
 
 const PRO_FEATURES = [
   'Análisis ilimitados sin restricciones',
+  'Comparación entre versiones de documentos',
   'Detección de fraude con IA',
   'Todo lo del plan gratuito',
   'Soporte prioritario',
-  'Acceso anticipado a novedades',
 ];
 
 const TESTIMONIALS = [
@@ -152,13 +153,13 @@ export default function LandingPage() {
       {/* ── Hero ── */}
       <section className="l-hero">
         <div className="l-hero-text">
-          <span className="eyebrow">Verificación forense de documentos</span>
+          <span className="eyebrow">Verifica, compara y protege tus documentos</span>
           <h1 className="l-h1">
             Es auténtico<br />
             <span className="l-h1-accent">tu documento?</span>
           </h1>
           <p className="l-hero-sub">
-            DocVerify analiza metadatos, detecta manipulaciones digitales y te entrega un score de confianza en segundos. Sin instalar nada.
+            DocVerify analiza metadatos, detecta manipulaciones digitales y compara versiones de un mismo documento. Score de confianza en segundos. Sin instalar nada.
           </p>
           <div className="l-hero-btns">
             <button className="btn btn-primary l-btn-lg" onClick={() => navigate('/login')}>

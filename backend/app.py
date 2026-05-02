@@ -20,13 +20,14 @@ from werkzeug.utils import secure_filename
 
 from analyzers import analyze_file
 from analyzers.veryfi_analyzer import analyze_with_veryfi
+from comparator import compare_documents
 from flow_client import FlowClient
 from pdf_report import generate_pdf
 
 # ── App setup ────────────────────────────────────────────────────────────────
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # 20 MB hard limit
+app.config["MAX_CONTENT_LENGTH"] = 42 * 1024 * 1024  # 42 MB — soporta dos archivos de hasta 20 MB cada uno
 
 _origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
 CORS(app, origins=_origins)
@@ -298,6 +299,69 @@ def get_report(file_id):
         },
     )
     return response
+
+
+# ── Compare route ─────────────────────────────────────────────────────────────
+
+@app.route("/compare", methods=["POST"])
+@limiter.limit("5 per minute; 30 per hour")
+def compare():
+    user_id, err = _require_auth()
+    if err:
+        return err
+    if not _is_pro(user_id):
+        return jsonify({"error": "pro_required"}), 403
+
+    if "file1" not in request.files or "file2" not in request.files:
+        return jsonify({"error": "Se requieren dos archivos (file1 y file2)"}), 400
+
+    f1 = request.files["file1"]
+    f2 = request.files["file2"]
+
+    # Validar ambos archivos
+    validated = []
+    for label, fobj in [("file1", f1), ("file2", f2)]:
+        if not fobj.filename:
+            return jsonify({"error": f"{label}: nombre de archivo vacío"}), 400
+        safe = secure_filename(fobj.filename)
+        ext  = os.path.splitext(safe)[1].lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            return jsonify({"error": f"{label}: tipo no soportado ({ext})"}), 415
+        if not _valid_magic(fobj.stream, ext):
+            return jsonify({"error": f"{label}: contenido no coincide con la extensión"}), 415
+        validated.append((safe, ext, fobj))
+
+    tmp_paths = []
+    try:
+        tmps = []
+        for safe, ext, fobj in validated:
+            tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
+            fobj.save(tmp.name)
+            tmp.close()
+            tmp_paths.append(tmp.name)
+            tmps.append((safe, tmp.name))
+
+        (name1, path1), (name2, path2) = tmps
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            fut1 = ex.submit(analyze_file, path1, name1)
+            fut2 = ex.submit(analyze_file, path2, name2)
+        result1 = fut1.result()
+        result2 = fut2.result()
+
+        comparison = compare_documents(path1, name1, path2, name2, result1, result2)
+
+    except Exception:
+        app.logger.exception("compare failed")
+        return jsonify({"error": "Error interno durante la comparación"}), 500
+    finally:
+        for p in tmp_paths:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+
+    return jsonify(comparison)
 
 
 # ── Subscription helpers ──────────────────────────────────────────────────────
