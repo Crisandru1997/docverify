@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabase';
+import { beginFlow } from '../flowRecovery';
 import { IcoBack } from './Icons';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
@@ -70,7 +71,7 @@ export default function PlansScreen() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Error al iniciar suscripción');
-      localStorage.setItem('dv_flow_pending', 'true');
+      await beginFlow(session.user.id, data.redirect_url);
       window.location.href = data.redirect_url;
     } catch (err) {
       setError(err.message);

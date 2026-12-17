@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { supabase } from './supabase';
+import { captureReturn, recoverFlow } from './flowRecovery';
 import Nav from './components/Nav';
 import UploadScreen from './components/UploadScreen';
 import AnalyzingScreen from './components/AnalyzingScreen';
@@ -163,33 +163,26 @@ function AppShell() {
   const { user, session } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [confirming, setConfirming] = useState(false);
-
+  const [recovery, setRecovery] = useState('idle');
+  const [attempt, setAttempt] = useState(0);
   const isPublicLanding = !user && location.pathname === '/';
 
   useEffect(() => {
-    const params  = new URLSearchParams(window.location.search);
-    const flowTok = params.get('token');
-    const pending = localStorage.getItem('dv_flow_pending');
-    if (!flowTok || pending !== 'true') return;
-
-    localStorage.removeItem('dv_flow_pending');
-    window.history.replaceState({}, '', window.location.pathname);
-    setConfirming(true);
-
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!s) { setConfirming(false); return; }
-      fetch(`${API_BASE}/subscription/confirm`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}` },
-        body:    JSON.stringify({ token: flowTok }),
-      })
-        .then(r => r.json())
-        .then(d => { if (d.plan === 'pro') navigate('/perfil'); })
-        .catch(() => {})
-        .finally(() => setConfirming(false));
+    let current = true;
+    try {
+      captureReturn();
+    } catch {
+      setRecovery('pending');
+      return;
+    }
+    if (session === undefined) return;
+    recoverFlow(session, API_BASE).then(result => {
+      if (!current) return;
+      setRecovery(result);
+      if (result === 'active') navigate('/perfil', { replace: true });
     });
-  }, []); // eslint-disable-line
+    return () => { current = false; };
+  }, [session, attempt, navigate]);
 
   if (session === undefined) {
     return (
@@ -201,20 +194,33 @@ function AppShell() {
     );
   }
 
+  const notice = ['login', 'mismatch', 'pending', 'checking'].includes(recovery) && (
+    <section className="flow-notice" role="status">
+      <p>{recovery === 'login' && UNDER_CONSTRUCTION ? 'Tu pago está pendiente de verificación. No repitas el pago. Contacta a soporte si necesitas ayuda.'
+        : recovery === 'login' ? 'Vuelve a iniciar sesión con la cuenta que usaste para pagar.'
+        : recovery === 'mismatch' ? 'Para comprobar el pago, usa la cuenta con la que lo iniciaste.'
+        : recovery === 'checking' ? 'Consultando el estado de tu plan…'
+        : 'Aún no podemos verificar tu plan. No repitas el pago. Si el problema continúa, contacta a soporte.'}</p>
+      {recovery === 'login' && !UNDER_CONSTRUCTION && location.pathname !== '/login' &&
+        <button className="btn btn-primary" onClick={() => navigate('/login')}>Iniciar sesión</button>}
+      {recovery === 'pending' && (
+        <button className="btn btn-primary" onClick={() => {
+          setRecovery('checking');
+          setAttempt(n => n + 1);
+        }}>Consultar estado</button>
+      )}
+    </section>
+  );
+
   if (UNDER_CONSTRUCTION) {
-    return <UnderConstructionScreen />;
+    return <>{notice}<UnderConstructionScreen /></>;
   }
 
   return (
     <div className="shell">
       <Nav />
+      {notice}
       <main className={`main${isPublicLanding ? ' main--landing' : ''}`}>
-        {confirming ? (
-          <div className="login-wrap fade-up">
-            <div className="spinner" />
-            <p style={{ color: 'var(--fg-2)', fontSize: '14px' }}>Activando tu Plan Pro…</p>
-          </div>
-        ) : (
           <Routes>
             <Route path="/"       element={user ? <HomeRoute /> : <LandingPage />} />
             <Route path="/app"    element={<HomeRoute />} />
@@ -226,7 +232,6 @@ function AppShell() {
             <Route path="/soporte"    element={<SupportScreen />} />
             <Route path="*"           element={<Navigate to="/" replace />} />
           </Routes>
-        )}
       </main>
       <footer className="footer">
         <span>
