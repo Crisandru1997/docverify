@@ -1,15 +1,10 @@
+import { fileError } from '../compareFile.js';
 import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabase';
 
 const API_BASE    = import.meta.env.VITE_API_URL ?? '/api';
-const MAX_SIZE    = 20 * 1024 * 1024;
-const ALLOWED_EXT = new Set(['.pdf', '.docx', '.doc', '.jpg', '.jpeg', '.png', '.tiff', '.tif']);
-
-function ext(name) {
-  return name.slice(name.lastIndexOf('.')).toLowerCase();
-}
 
 function FileZone({ label, file, onFile, disabled }) {
   const [dragging, setDragging] = useState(false);
@@ -18,8 +13,8 @@ function FileZone({ label, file, onFile, disabled }) {
   const accept = f => {
     setError(null);
     if (!f) return;
-    if (f.size > MAX_SIZE)          { setError('Supera el límite de 20 MB'); return; }
-    if (!ALLOWED_EXT.has(ext(f.name))) { setError('Formato no soportado'); return; }
+    const message = fileError(f);
+    if (message) { setError(message); return; }
     onFile(f);
   };
 
