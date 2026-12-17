@@ -1,5 +1,7 @@
 # DocVerify
 
+[![Pruebas de puntaje](https://github.com/Crisandru1997/docverify/actions/workflows/score-tests.yml/badge.svg?branch=codex%2Fpruebas-puntaje)](https://github.com/Crisandru1997/docverify/actions/workflows/score-tests.yml)
+
 Plataforma de verificación y análisis de documentos con inteligencia artificial. Detecta manipulaciones, analiza contenido y compara documentos usando técnicas avanzadas de análisis forense.
 
 ## 🎯 Características
