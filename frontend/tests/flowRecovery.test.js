@@ -107,3 +107,14 @@ test('storage blocked during ordinary visits does not show a payment warning', a
   assert.equal(await recover(), 'idle');
   assert.deepEqual(methods(), []);
 });
+
+test('a restored tab clears its token if another tab claimed confirmation', async () => {
+  await start();
+  const key = 'dv_flow_pending';
+  const state = JSON.parse(window.localStorage.getItem(key));
+  window.localStorage.setItem(key, JSON.stringify({ ...state, phase: 'check' }));
+  reply = () => Response.json({ plan: 'free' });
+  assert.equal(await recover(), 'pending');
+  assert.deepEqual(methods(), ['GET']);
+  assert.equal(window.sessionStorage.getItem('dv_flow_return'), null);
+});

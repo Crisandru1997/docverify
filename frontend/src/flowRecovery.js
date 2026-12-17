@@ -111,13 +111,16 @@ async function reconcile(state, session, apiBase) {
 export async function recoverFlow(session, apiBase) {
   let state;
   try { state = read(); } catch { return 'idle'; }
-  if (!state || !['ready', 'check'].includes(state.phase)) return 'idle';
+  if (!state || !['ready', 'check'].includes(state.phase)) {
+    try { window.sessionStorage.removeItem(RETURN); } catch { /* storage disabled */ }
+    return 'idle';
+  }
   try {
     const saved = window.sessionStorage.getItem(RETURN);
     if (saved) {
       try {
         const info = JSON.parse(saved);
-        if (info.expires <= Date.now() || info.id !== state.id) window.sessionStorage.removeItem(RETURN);
+        if (state.phase === 'check' || info.expires <= Date.now() || info.id !== state.id) window.sessionStorage.removeItem(RETURN);
       } catch { window.sessionStorage.removeItem(RETURN); }
     }
     if (!session?.access_token || !session.user?.id) return 'login';
@@ -125,6 +128,10 @@ export async function recoverFlow(session, apiBase) {
     if (!flights.has(state.id)) {
       const run = () => {
         const current = read();
+        // Another tab may have completed or claimed the POST while we waited.
+        if (!current || (current.id === state.id && current.phase === 'check')) {
+          window.sessionStorage.removeItem(RETURN);
+        }
         return current?.id === state.id ? reconcile(current, session, apiBase) : 'idle';
       };
       const task = globalThis.navigator?.locks
