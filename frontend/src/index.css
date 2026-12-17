@@ -1617,3 +1617,12 @@ body {
   border-radius: 4px; background: var(--surface-2); color: var(--fg-2);
   border: 1px solid var(--border);
 }
+
+.flow-notice {
+  padding: 1rem;
+  text-align: center;
+  background: var(--bg);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.flow-notice .btn { margin-top: .75rem; }

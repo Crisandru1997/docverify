@@ -25,6 +25,7 @@ from analyzers.deep_forensics import analyze_deep
 from analyzers.veryfi_analyzer import analyze_with_veryfi
 from comparator import compare_documents
 from flow_client import FlowClient
+from flow_return import return_url
 from pdf_report import generate_pdf
 
 # ── App setup ────────────────────────────────────────────────────────────────
@@ -651,7 +652,7 @@ def subscription_status():
 def subscription_return():
     """Flow redirige aquí (POST) tras el pago. Convertimos a GET hacia el frontend."""
     token = request.values.get("token", "")
-    return redirect(f"{FRONTEND_URL}?token={token}", code=302)
+    return redirect(return_url(FRONTEND_URL, token), code=302)
 
 
 @app.route("/flow/webhook", methods=["POST"])
