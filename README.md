@@ -1,5 +1,11 @@
 # DocVerify
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Crisandru1997/docverify/badge)](https://scorecard.dev/viewer/?uri=github.com/Crisandru1997/docverify)
+[![Pruebas](https://github.com/Crisandru1997/docverify/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Crisandru1997/docverify/actions/workflows/tests.yml)
+[![CodeQL](https://github.com/Crisandru1997/docverify/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Crisandru1997/docverify/actions/workflows/codeql.yml)
+
+El estado de CodeQL indica si se ejecutó el análisis. Para informar de un problema de seguridad, consulta [SECURITY.md](SECURITY.md).
+
 Plataforma de verificación y análisis de documentos con inteligencia artificial. Detecta manipulaciones, analiza contenido y compara documentos usando técnicas avanzadas de análisis forense.
 
 ## 🎯 Características
